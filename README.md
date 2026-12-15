@@ -8,20 +8,45 @@ Windows 작업표시줄 위에 Claude 사용량(5시간 세션 / 7일 주간)을
 |---|---|
 | ![현재 세션](docs/images/detail-session.png) | ![24시간](docs/images/detail-24h.png) |
 
-## 버전
+## 다운로드
+
+| 버전 | 받기 | 내용 |
+|---|---|---|
+| **v0.3 (최신)** | [⬇ ClaudeUsageBar-v0.3.zip](../../raw/main/downloads/ClaudeUsageBar-v0.3.zip) | 설정 창, 다중 모니터 표시, 테마·그래프 설정, 알림, 사용량 브리핑, Claude 서비스 상태 |
+| v0.2 | [⬇ ClaudeUsageBar-v0.2.zip](../../raw/main/downloads/ClaudeUsageBar-v0.2.zip) | 모니터 간 이동, Claude 데스크톱 앱 사용자용 claude.ai 로그인 |
+| v0.1 | [⬇ ClaudeUsageBar-v0.1.zip](../../raw/main/downloads/ClaudeUsageBar-v0.1.zip) | 첫 버전 — Claude Code 로그인 필요, 미니 차트, 상세 차트 |
+
+zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **v0.3**을 받으세요.
+
+## 실행 방법
+
+1. **.NET 8 Desktop Runtime 설치** (처음 한 번만) — [다운로드 페이지](https://dotnet.microsoft.com/download/dotnet/8.0)에서 ".NET Desktop Runtime 8.x"의 Windows x64 설치 파일
+2. zip을 원하는 폴더에 **압축 풀기** (예: `문서\ClaudeUsageBar`)
+3. **`ClaudeUsageBar.exe` 실행**
+   - "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행** (서명 없는 개인 제작 프로그램이라 뜨는 창)
+4. **로그인**
+   - v0.2 · v0.3: 처음 뜨는 claude.ai 로그인 창에서 Claude 데스크톱 앱과 같은 계정으로 로그인 → 자동으로 닫힘 (Google 로그인이 막히면 이메일 코드 로그인)
+   - v0.1: Claude Code가 설치되어 로그인된 상태여야 함
+5. 시계 왼쪽 작업표시줄 위에 위젯이 나타남
+   - **클릭**: 상세 차트 · **드래그**: 위치/모니터 이동 · **우클릭**: 메뉴(설정, 브리핑, 시작 시 실행, 종료)
+   - 부팅 때 자동 실행: 우클릭 → **Windows 시작 시 실행**
+
+| 문제 | 해결 |
+|---|---|
+| 실행이 안 됨 | .NET 8 Desktop Runtime 설치 확인 |
+| "로그인 필요" | 위젯 클릭 → 다시 로그인 |
+| "네트워크 오류" | 회사 프록시/방화벽에서 claude.ai 접속 확인 |
+| 초기화하고 싶음 | `%APPDATA%\ClaudeUsageBar` 폴더 삭제 후 다시 실행 |
+
+## 소스
 
 | 폴더 | 내용 |
 |---|---|
-| [`v0.1/`](v0.1) | 작업표시줄 위젯 첫 버전 — Claude Code 토큰으로 조회, 미니 차트, 상세 차트(세션/24시간/7일, 예측) |
-| [`v0.2/`](v0.2) | 모니터 간 이동, Claude 데스크톱 앱 사용자용 claude.ai 로그인(WebView2) |
-| [`v0.3/`](v0.3) | 설정 창, 다중 모니터 표시, 테마·그래프 설정, 알림, 사용량 브리핑, Claude 서비스 상태 |
+| [`v0.1/`](v0.1) | 작업표시줄 위젯 첫 버전 |
+| [`v0.2/`](v0.2) | 모니터 간 이동, claude.ai 로그인(WebView2) |
+| [`v0.3/`](v0.3) | 설정 창, 다중 모니터, 테마·그래프, 알림, 브리핑 |
 
-각 폴더가 독립된 프로젝트입니다. 버전별 사용법과 한계는 폴더 안 `README.md`에 있습니다.
-
-## 빌드 · 실행
-
-- 필요: Windows 10/11, [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64)
-- 빌드: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 설치 → 원하는 버전 폴더의 `build.bat` 실행 → `publish\ClaudeUsageBar.exe`
+각 폴더가 독립된 프로젝트입니다. 직접 빌드: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 설치 → 버전 폴더의 `build.bat` 실행 → `publish\ClaudeUsageBar.exe`
 
 ## 데이터
 
