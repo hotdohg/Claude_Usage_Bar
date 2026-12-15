@@ -1,12 +1,16 @@
 # Claude Usage Bar
 
-Windows 작업표시줄 위에 Claude 사용량(5시간 세션 / 7일 주간)을 미니 차트로 띄우는 위젯.
+Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 / 7일 주간)을 차트로 띄우는 위젯.
 
 ![작업표시줄 위젯](docs/images/widget-taskbar.png)
 
-| 상세 차트 — 현재 세션 (예측선·경고선) | 상세 차트 — 24시간 |
+| 떠 있는 위젯 — 보통 (v0.4) | 상세 차트 — 현재 세션 (예측선·경고선) |
 |---|---|
-| ![현재 세션](docs/images/detail-session.png) | ![24시간](docs/images/detail-24h.png) |
+| ![떠 있는 위젯](docs/images/floating-card.png) | ![현재 세션](docs/images/detail-session.png) |
+
+| 상세 차트 — 24시간 |
+|---|
+| ![24시간](docs/images/detail-24h.png) |
 
 ## 다운로드
 
