@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,19 +26,28 @@ public partial class TaskbarWindow : Window
     private Theme _theme = Theme.Current();
     private DetailWindow? _detail;
     private DateTime _detailClosedAt;
+    private ClaudeWebSource? _web;
+    private LoginWindow? _login;
+    private bool _autoLoginShown;
+    private bool _fetching;
 
     public UsageSnapshot? Last { get; private set; }
     public string? LastError { get; private set; }
+    public bool NeedsLogin { get; private set; }
+    public string SourceLabel { get; private set; } = "";
     public HistoryStore History => _history;
     public Theme CurrentTheme => _theme;
 
-    // 드래그
-    private bool _pressed, _dragging;
-    private int _pressScreenX, _pressWinX;
-
-    // 현재 배치(물리 px)
+    // 배치 상태 (물리 px)
+    private List<Bar> _bars = new();
+    private Bar? _bar;
     private Native.RECT _placed;
     private bool _hiddenForFullscreen;
+    private int _guardTicks;
+
+    // 드래그
+    private bool _pressed, _dragging;
+    private int _pressCursorX, _grabOffsetX;
 
     public TaskbarWindow()
     {
@@ -49,6 +59,7 @@ public partial class TaskbarWindow : Window
             _hwnd = new WindowInteropHelper(this).Handle;
             int ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
             Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
+            _web = new ClaudeWebSource(_hwnd);
             Reposition();
         };
 
@@ -63,7 +74,6 @@ public partial class TaskbarWindow : Window
 
         _guard.Tick += (_, _) => Guard();
         _guard.Start();
-
         _poll.Tick += async (_, _) => await RefreshAsync();
         _clock.Tick += (_, _) => RenderValues();
         _clock.Start();
@@ -73,9 +83,9 @@ public partial class TaskbarWindow : Window
         {
             if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(ApplyTheme);
         };
-        SystemEvents.PowerModeChanged += async (_, e) =>
+        SystemEvents.PowerModeChanged += (_, e) =>
         {
-            if (e.Mode == PowerModes.Resume) await Dispatcher.InvokeAsync(async () => await RefreshAsync());
+            if (e.Mode == PowerModes.Resume) Dispatcher.BeginInvoke(async () => await RefreshAsync());
         };
 
         Loaded += async (_, _) =>
@@ -87,31 +97,91 @@ public partial class TaskbarWindow : Window
 
     // ───────────────────────── 데이터 ─────────────────────────
 
+    private async Task<UsageSnapshot> FetchAnyAsync()
+    {
+        string mode = _settings.Source;
+        bool hasCode = File.Exists(UsageClient.CredentialsPath);
+
+        if (mode == "code" || (mode == "auto" && hasCode))
+        {
+            try
+            {
+                var s = await UsageClient.FetchAsync();
+                SourceLabel = "Claude Code 로그인";
+                return s;
+            }
+            catch (UsageException e) when (mode == "auto" && e.IsAuth)
+            {
+                // Claude Code 토큰이 만료됐으면 claude.ai 로그인으로 넘어감
+            }
+        }
+        if (_web is null) throw new UsageException("초기화 중");
+        var w = await _web.FetchAsync();
+        SourceLabel = "claude.ai 로그인";
+        return w;
+    }
+
     public async Task RefreshAsync()
     {
+        if (_fetching) return;
+        _fetching = true;
         _poll.Stop();
         var next = PollInterval;
         try
         {
-            var snap = await UsageClient.FetchAsync();
+            var snap = await FetchAnyAsync();
             Last = snap;
             LastError = null;
+            NeedsLogin = false;
             _history.Add(new Sample(snap.FetchedAt, snap.FiveHour?.Utilization, snap.SevenDay?.Utilization,
                 snap.FiveHour?.ResetsAt, snap.SevenDay?.ResetsAt));
         }
         catch (UsageException e)
         {
             LastError = e.Message;
+            NeedsLogin = e.NeedsLogin;
             if (e.IsRateLimited) next = BackoffInterval;
         }
         catch (Exception e)
         {
             LastError = "알 수 없는 오류: " + e.Message;
         }
+        finally { _fetching = false; }
+
         RenderValues();
         _detail?.Refresh();
         _poll.Interval = next;
         _poll.Start();
+
+        // 처음 실행 시 로그인이 필요하면 로그인 창을 한 번 자동으로 띄움
+        if (NeedsLogin && !_autoLoginShown && Last is null)
+        {
+            _autoLoginShown = true;
+            await ShowLoginAsync();
+        }
+    }
+
+    public async Task ShowLoginAsync()
+    {
+        if (_web is null) return;
+        if (_login is not null) { _login.Activate(); return; }
+        try
+        {
+            var env = await _web.EnvAsync();
+            _login = new LoginWindow(env);
+            _login.Closed += async (_, _) =>
+            {
+                bool ok = _login!.LoggedIn;
+                _login = null;
+                if (ok) await RefreshAsync();
+            };
+            _login.Show();
+        }
+        catch (UsageException e)
+        {
+            LastError = e.Message;
+            RenderValues();
+        }
     }
 
     private void RenderValues()
@@ -153,10 +223,10 @@ public partial class TaskbarWindow : Window
         {
             lines.Add($"5시간 세션  {Fmt.Pct(s.FiveHour?.Utilization)} · 리셋 {Fmt.Long(s.FiveHour?.ResetsAt)}");
             lines.Add($"7일 주간    {Fmt.Pct(s.SevenDay?.Utilization)} · 리셋 {Fmt.Long(s.SevenDay?.ResetsAt)}");
-            lines.Add($"갱신 {s.FetchedAt:HH:mm}");
+            lines.Add($"갱신 {s.FetchedAt:HH:mm} · {SourceLabel}");
         }
         if (LastError is not null) lines.Add("⚠ " + LastError);
-        lines.Add("클릭: 상세 차트 · 드래그: 위치 이동 · 우클릭: 메뉴");
+        lines.Add(NeedsLogin ? "클릭: claude.ai 로그인" : "클릭: 상세 차트 · 드래그: 위치/모니터 이동 · 우클릭: 메뉴");
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -173,43 +243,65 @@ public partial class TaskbarWindow : Window
         _detail?.ApplyTheme();
     }
 
-    // ───────────────────────── 작업표시줄 배치 ─────────────────────────
+    // ───────────────────────── 배치 (모니터별 작업표시줄) ─────────────────────────
+
+    private Bar? SavedBar()
+    {
+        _bars = Native.GetBars();
+        return _bars.FirstOrDefault(b => b.Device == _settings.MonitorDevice)
+            ?? _bars.FirstOrDefault(b => b.IsPrimary)
+            ?? _bars.FirstOrDefault();
+    }
+
+    private int WidthPx(Bar bar) => bar.Horizontal ? (int)Math.Round(WidthDip * bar.Scale) : bar.Band.Width;
+    private int HeightPx(Bar bar) => bar.Horizontal ? bar.Band.Height : (int)Math.Round(48 * bar.Scale);
 
     private void Reposition()
     {
         if (_hwnd == IntPtr.Zero) return;
-        var tb = Native.GetTaskbar();
-        if (tb is null) return;
-        var (rc, edge, _) = tb.Value;
-        double scale = Native.TaskbarDpiScale();
-        int w = (int)Math.Round(WidthDip * scale);
+        var bar = SavedBar();
+        if (bar is null) return;
+        _bar = bar;
 
-        int x, y, h;
-        if (edge is Native.ABE_BOTTOM or Native.ABE_TOP)
+        int w = WidthPx(bar), h = HeightPx(bar), x, y;
+        if (bar.Horizontal)
         {
-            h = rc.Height;
-            y = rc.Top;
-            int right;
-            if (_settings.OffsetFromRight is { } off) right = rc.Right - off;
-            else right = (Native.GetTrayLeft() ?? rc.Right - (int)(260 * scale)) - (int)(8 * scale);
-            x = Math.Clamp(right - w, rc.Left, rc.Right - w);
+            y = bar.Band.Top;
+            int right = _settings.OffsetFromRight is { } off
+                ? bar.Band.Right - off
+                : (bar.TrayLeft ?? bar.Band.Right - (int)(260 * bar.Scale)) - (int)(8 * bar.Scale);
+            x = Math.Clamp(right - w, bar.Band.Left, bar.Band.Right - w);
         }
         else
         {
             // 세로 작업표시줄(Win10): 위쪽에 붙임
-            w = rc.Width; h = (int)(48 * scale); x = rc.Left; y = rc.Top + (int)(4 * scale);
+            x = bar.Band.Left;
+            y = bar.Band.Top + (int)(4 * bar.Scale);
         }
+        Place(x, y, w, h);
+    }
 
+    private void Place(int x, int y, int w, int h)
+    {
         _placed = new Native.RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, w, h, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+    }
+
+    public void MoveToMonitor(string device)
+    {
+        _settings.MonitorDevice = device;
+        _settings.OffsetFromRight = null;     // 새 모니터에선 시계 왼쪽부터
+        _settings.Save();
+        _detail?.Hide();
+        Reposition();
     }
 
     /// <summary>작업표시줄이 클릭될 때마다 위로 올라오므로 계속 최상위 재지정. 전체화면 앱이 있으면 숨김.</summary>
     private void Guard()
     {
-        if (_hwnd == IntPtr.Zero || _dragging) return;
+        if (_hwnd == IntPtr.Zero || _dragging || _bar is null) return;
 
-        bool fs = Native.IsFullscreenAppActive();
+        bool fs = Native.IsFullscreenAppActive(_bar);
         if (fs != _hiddenForFullscreen)
         {
             _hiddenForFullscreen = fs;
@@ -217,41 +309,54 @@ public partial class TaskbarWindow : Window
         }
         if (_hiddenForFullscreen) return;
 
-        // 작업표시줄 위치/크기가 바뀌었으면 재배치
-        if (Native.GetTaskbar() is { } tb)
+        // 2초마다 작업표시줄/모니터 구성 변화 확인
+        if (++_guardTicks % 7 == 0)
         {
-            var rc = tb.rc;
-            bool horizontal = tb.edge is Native.ABE_BOTTOM or Native.ABE_TOP;
-            if (horizontal && (_placed.Top != rc.Top || _placed.Height != rc.Height)) { Reposition(); return; }
+            var now = SavedBar();
+            if (now is not null && (now.Band.Top != _bar.Band.Top || now.Band.Height != _bar.Band.Height ||
+                                    now.Band.Right != _bar.Band.Right || now.Device != _bar.Device ||
+                                    Math.Abs(now.Scale - _bar.Scale) > 0.01))
+            { Reposition(); return; }
         }
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
             Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     }
 
-    // ───────────────────────── 마우스 ─────────────────────────
+    // ───────────────────────── 마우스: 클릭 / 드래그 (모니터 간 이동 포함) ─────────────────────────
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
+        if (!Native.GetCursorPos(out var p)) return;
         _pressed = true;
         _dragging = false;
-        _pressScreenX = (int)PointToScreen(e.GetPosition(this)).X;
-        _pressWinX = _placed.Left;
+        _pressCursorX = p.X;
+        _grabOffsetX = p.X - _placed.Left;
+        _bars = Native.GetBars();
         CaptureMouse();
     }
 
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (!_pressed) return;
-        int sx = (int)PointToScreen(e.GetPosition(this)).X;
-        int dx = sx - _pressScreenX;
-        if (!_dragging && Math.Abs(dx) < 5) return;
+        if (!_pressed || !Native.GetCursorPos(out var p)) return;
+        if (!_dragging && Math.Abs(p.X - _pressCursorX) < 5) return;
         _dragging = true;
 
-        if (Native.GetTaskbar() is not { } tb) return;
-        int w = _placed.Width;
-        int x = Math.Clamp(_pressWinX + dx, tb.rc.Left, tb.rc.Right - w);
-        _placed.Left = x; _placed.Right = x + w;
-        Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, _placed.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        // 커서가 있는 모니터의 작업표시줄로 따라감
+        var bar = Native.BarAtCursor(_bars) ?? _bar;
+        if (bar is null) return;
+        int w = WidthPx(bar), h = HeightPx(bar);
+        double ratio = _bar is null ? 1 : bar.Scale / _bar.Scale;   // DPI 다른 모니터로 넘어가면 잡은 지점 보정
+        int grab = (int)Math.Round(_grabOffsetX * (bar == _bar ? 1 : ratio));
+        int x, y;
+        if (bar.Horizontal)
+        {
+            x = Math.Clamp(p.X - grab, bar.Band.Left, bar.Band.Right - w);
+            y = bar.Band.Top;
+        }
+        else { x = bar.Band.Left; y = bar.Band.Top + (int)(4 * bar.Scale); }
+
+        if (bar != _bar) { _grabOffsetX = grab; _bar = bar; }
+        Place(x, y, w, h);
     }
 
     private void OnUp(object sender, MouseButtonEventArgs e)
@@ -262,22 +367,26 @@ public partial class TaskbarWindow : Window
         if (_dragging)
         {
             _dragging = false;
-            if (Native.GetTaskbar() is { } tb)
+            if (_bar is not null)
             {
-                _settings.OffsetFromRight = tb.rc.Right - _placed.Right;
+                _settings.MonitorDevice = _bar.Device;
+                _settings.OffsetFromRight = _bar.Band.Right - _placed.Right;
                 _settings.Save();
+                Reposition();   // DPI 바뀐 경우 크기 확정
             }
             return;
         }
+        if (NeedsLogin && Last is null) { _ = ShowLoginAsync(); return; }
         ToggleDetail();
     }
 
     private void ToggleDetail()
     {
         if (_detail is { IsVisible: true }) { _detail.Hide(); return; }
-        if ((DateTime.Now - _detailClosedAt).TotalMilliseconds < 300) return; // 방금 포커스 잃고 닫힘
+        if ((DateTime.Now - _detailClosedAt).TotalMilliseconds < 300) return;   // 방금 포커스 잃고 닫힘
+        if (_bar is null) return;
         _detail ??= CreateDetail();
-        _detail.ShowNear(_placed);
+        _detail.ShowNear(_bar, _placed);
     }
 
     private DetailWindow CreateDetail()
@@ -292,13 +401,32 @@ public partial class TaskbarWindow : Window
     private void BuildContextMenu()
     {
         var menu = new ContextMenu();
+
         var refresh = new MenuItem { Header = "지금 새로고침" };
         refresh.Click += async (_, _) => await RefreshAsync();
 
-        var reset = new MenuItem { Header = "위치 초기화 (시계 왼쪽)" };
-        reset.Click += (_, _) => { _settings.OffsetFromRight = null; _settings.Save(); Reposition(); };
+        var monitors = new MenuItem { Header = "모니터 이동" };
+        var resetPos = new MenuItem { Header = "위치 초기화 (시계 왼쪽)" };
+        resetPos.Click += (_, _) => { _settings.OffsetFromRight = null; _settings.Save(); Reposition(); };
 
-        var startup = new MenuItem { Header = "Windows 시작 시 실행", IsCheckable = true, IsChecked = Startup.IsEnabled };
+        var source = new MenuItem { Header = "데이터 소스" };
+        foreach (var (key, label) in new[] { ("auto", "자동 (Claude Code 토큰 → claude.ai 로그인)"),
+                                             ("web", "claude.ai 로그인만"), ("code", "Claude Code 토큰만") })
+        {
+            var item = new MenuItem { Header = label, Tag = key, IsCheckable = true };
+            item.Click += async (_, _) => { _settings.Source = key; _settings.Save(); await RefreshAsync(); };
+            source.Items.Add(item);
+        }
+        var login = new MenuItem { Header = "claude.ai 로그인…" };
+        login.Click += async (_, _) => await ShowLoginAsync();
+        var logout = new MenuItem { Header = "claude.ai 로그아웃" };
+        logout.Click += async (_, _) =>
+        {
+            if (_web is not null) await _web.LogoutAsync();
+            await RefreshAsync();
+        };
+
+        var startup = new MenuItem { Header = "Windows 시작 시 실행", IsCheckable = true };
         startup.Click += (_, _) => Startup.Set(startup.IsChecked);
 
         var folder = new MenuItem { Header = "기록 폴더 열기" };
@@ -308,12 +436,33 @@ public partial class TaskbarWindow : Window
         quit.Click += (_, _) => Application.Current.Shutdown();
 
         menu.Items.Add(refresh);
-        menu.Items.Add(reset);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(monitors);
+        menu.Items.Add(resetPos);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(source);
+        menu.Items.Add(login);
+        menu.Items.Add(logout);
         menu.Items.Add(new Separator());
         menu.Items.Add(startup);
         menu.Items.Add(folder);
-        menu.Items.Add(new Separator());
         menu.Items.Add(quit);
+
+        // 메뉴 열 때마다 모니터 목록과 체크 상태 갱신
+        menu.Opened += (_, _) =>
+        {
+            monitors.Items.Clear();
+            foreach (var b in Native.GetBars())
+            {
+                var item = new MenuItem { Header = b.Label, IsCheckable = true, IsChecked = _bar?.Device == b.Device };
+                string dev = b.Device;
+                item.Click += (_, _) => MoveToMonitor(dev);
+                monitors.Items.Add(item);
+            }
+            monitors.IsEnabled = monitors.Items.Count > 1;
+            foreach (MenuItem it in source.Items) it.IsChecked = (string)it.Tag == _settings.Source;
+            startup.IsChecked = Startup.IsEnabled;
+        };
         ContextMenu = menu;
     }
 }

@@ -14,10 +14,13 @@ public sealed record UsageSnapshot(
     UsageWindow? SevenDay,
     IReadOnlyList<UsageWindow> Others);
 
-public sealed class UsageException(string message, bool auth = false, bool rateLimited = false) : Exception(message)
+public sealed class UsageException(string message, bool auth = false, bool rateLimited = false, bool needsLogin = false)
+    : Exception(message)
 {
     public bool IsAuth { get; } = auth;
     public bool IsRateLimited { get; } = rateLimited;
+    /// <summary>claude.ai 웹 로그인이 필요함 (위젯 클릭 시 로그인 창).</summary>
+    public bool NeedsLogin { get; } = needsLogin;
 }
 
 /// <summary>

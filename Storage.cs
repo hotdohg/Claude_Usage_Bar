@@ -62,6 +62,12 @@ public sealed class Settings
     /// <summary>작업표시줄 오른쪽 끝에서 위젯 오른쪽 끝까지 거리(물리 px). null이면 트레이 왼쪽에 자동 배치.</summary>
     public int? OffsetFromRight { get; set; }
 
+    /// <summary>위젯이 놓인 모니터 (예: \\.\DISPLAY2). null이면 주 모니터.</summary>
+    public string? MonitorDevice { get; set; }
+
+    /// <summary>데이터 소스: "auto"(Claude Code 토큰 있으면 사용, 없으면 claude.ai 로그인) / "code" / "web"</summary>
+    public string Source { get; set; } = "auto";
+
     public static Settings Load()
     {
         try

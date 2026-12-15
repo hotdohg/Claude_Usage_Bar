@@ -99,22 +99,27 @@ public partial class DetailWindow : Window
 
     private async void OnRefresh(object sender, RoutedEventArgs e) => await _owner.RefreshAsync();
 
-    /// <summary>위젯 바로 위(작업표시줄 위쪽)에 띄움. rect는 물리 픽셀.</summary>
-    internal void ShowNear(Native.RECT widget)
+    /// <summary>위젯 바로 위(작업표시줄 위쪽)에 띄움. 좌표는 모두 물리 픽셀, 위젯이 있는 모니터 기준.</summary>
+    internal void ShowNear(Bar bar, Native.RECT widget)
     {
-        double scale = Native.TaskbarDpiScale();
         Refresh();
         Show();
-        UpdateLayout();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
 
-        var wa = SystemParameters.WorkArea;                 // DIP
-        double cx = (widget.Left + widget.Right) / 2.0 / scale;
-        double left = Math.Clamp(cx - ActualWidth / 2, wa.Left, wa.Right - ActualWidth);
-        double top = widget.Top / scale > wa.Top + wa.Height / 2
-            ? widget.Top / scale - ActualHeight              // 아래쪽 작업표시줄 → 위로 펼침
-            : widget.Bottom / scale;                         // 위쪽 작업표시줄 → 아래로 펼침
-        Left = left;
-        Top = Math.Max(wa.Top, Math.Min(top, wa.Bottom - ActualHeight));
+        // 1) 먼저 대상 모니터로 옮겨서 그 모니터 DPI로 크기가 정해지게 함
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, bar.MonitorRect.Left + 10, bar.MonitorRect.Top + 10, 0, 0,
+            Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        UpdateLayout();
+        Native.GetWindowRect(hwnd, out var me);
+
+        // 2) 위젯 가운데 위/아래에 배치, 모니터 밖으로 안 나가게
+        var m = bar.MonitorRect;
+        int x = (widget.Left + widget.Right) / 2 - me.Width / 2;
+        bool taskbarAtBottom = bar.Band.Top > m.Top + m.Height / 2;
+        int y = taskbarAtBottom ? widget.Top - me.Height : widget.Bottom;
+        x = Math.Clamp(x, m.Left, Math.Max(m.Left, m.Right - me.Width));
+        y = Math.Clamp(y, m.Top, Math.Max(m.Top, m.Bottom - me.Height));
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE);
         Activate();
     }
 }
