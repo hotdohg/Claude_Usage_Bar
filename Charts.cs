@@ -51,18 +51,21 @@ internal static class Draw
     }
 }
 
-/// <summary>작업표시줄 위젯 왼쪽의 미니 영역 차트: 현재 5시간 세션 사용률 추이.</summary>
+/// <summary>작업표시줄 위젯 왼쪽의 미니 차트: 현재 5시간 세션(또는 최근 7일 주간) 사용률 추이.</summary>
 public sealed class Sparkline : FrameworkElement
 {
     public Theme? Theme { get; set; }
     public IReadOnlyList<Sample>? Samples { get; set; }
     public DateTimeOffset? WindowEnd { get; set; }   // 현재 세션 리셋 시각
     public bool HasError { get; set; }
+    public string Mode { get; set; } = "area";       // area | line | bars
+    public bool Weekly { get; set; }
 
     protected override void OnRender(DrawingContext dc)
     {
         if (Theme is null) return;
         double w = ActualWidth, h = ActualHeight;
+        if (w <= 0 || h <= 0) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h)); // 히트 영역
 
         // 바닥선 + 100% 천장선(점선)
@@ -77,35 +80,60 @@ public sealed class Sparkline : FrameworkElement
         }
         if (Samples is null) return;
 
-        // x축 = 현재 세션 창 [리셋-5h, 리셋]. 리셋 정보가 없으면 최근 5시간.
-        var end = WindowEnd ?? DateTimeOffset.Now;
-        var start = end - TimeSpan.FromHours(5);
-        var pts = Samples.Where(s => s.H5 is not null && s.T >= start && s.T <= end)
-                         .Select(s => (s.T, s.H5!.Value)).ToList();
+        DateTimeOffset start, end;
+        if (Weekly) { end = DateTimeOffset.Now; start = end - TimeSpan.FromDays(7); }
+        else { end = WindowEnd ?? DateTimeOffset.Now; start = end - TimeSpan.FromHours(5); }
+
+        var pts = Samples.Where(s => s.T >= start && s.T <= end && (Weekly ? s.D7 : s.H5) is not null)
+                         .Select(s => (s.T, (Weekly ? s.D7 : s.H5)!.Value)).ToList();
         if (pts.Count == 0) return;
 
-        double X(DateTimeOffset t) => (t - start).TotalSeconds / (end - start).TotalSeconds * w;
+        var color = Weekly ? Theme.Weekly : Theme.Session;
+        var brush = Weekly ? Theme.WeeklyBrush : Theme.SessionBrush;
+        double span = (end - start).TotalSeconds;
+        double X(DateTimeOffset t) => (t - start).TotalSeconds / span * w;
         double Y(double v) => h - Math.Clamp(v, 0, 100) / 100.0 * (h - 1);
 
-        var fill = Draw.Alpha(Theme.Session, 0x40);
-        var line = Draw.Pen(Theme.SessionBrush, 1.5);
-        foreach (var seg in Draw.Segments(pts, TimeSpan.FromMinutes(20)))
+        if (Mode == "bars")
+        {
+            int bins = Math.Max(4, Math.Min(14, (int)(w / 4)));
+            double bw = w / bins;
+            for (int i = 0; i < bins; i++)
+            {
+                var b0 = start + TimeSpan.FromSeconds(span * i / bins);
+                var b1 = start + TimeSpan.FromSeconds(span * (i + 1) / bins);
+                var inBin = pts.Where(p => p.Item1 >= b0 && p.Item1 < b1).ToList();
+                if (inBin.Count == 0) continue;
+                double v = inBin.Max(p => p.Item2);
+                double top = Y(v);
+                var r = new Rect(i * bw + 0.5, top, Math.Max(1, bw - 1.5), Math.Max(1, h - top));
+                dc.DrawRoundedRectangle(brush, null, r, 1, 1);
+            }
+            return;
+        }
+
+        var gap = Weekly ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(20);
+        var fill = Draw.Alpha(color, 0x40);
+        var line = Draw.Pen(brush, 1.5);
+        foreach (var seg in Draw.Segments(pts, gap))
         {
             if (seg.Count == 1)
             {
-                dc.DrawEllipse(Theme.SessionBrush, null, new Point(X(seg[0].t), Y(seg[0].v)), 1.5, 1.5);
+                dc.DrawEllipse(brush, null, new Point(X(seg[0].t), Y(seg[0].v)), 1.5, 1.5);
                 continue;
             }
-            var area = new StreamGeometry();
-            using (var g = area.Open())
+            if (Mode == "area")
             {
-                g.BeginFigure(new Point(X(seg[0].t), h), true, true);
-                foreach (var p in seg) g.LineTo(new Point(X(p.t), Y(p.v)), true, false);
-                g.LineTo(new Point(X(seg[^1].t), h), true, false);
+                var area = new StreamGeometry();
+                using (var g = area.Open())
+                {
+                    g.BeginFigure(new Point(X(seg[0].t), h), true, true);
+                    foreach (var p in seg) g.LineTo(new Point(X(p.t), Y(p.v)), true, false);
+                    g.LineTo(new Point(X(seg[^1].t), h), true, false);
+                }
+                area.Freeze();
+                dc.DrawGeometry(fill, null, area);
             }
-            area.Freeze();
-            dc.DrawGeometry(fill, null, area);
-
             var ln = new StreamGeometry();
             using (var g = ln.Open())
             {
@@ -115,9 +143,8 @@ public sealed class Sparkline : FrameworkElement
             ln.Freeze();
             dc.DrawGeometry(null, line, ln);
         }
-        // 현재 시점 표시점
         var last = pts[^1];
-        dc.DrawEllipse(Theme.SessionBrush, Draw.Pen(Theme.Surface, 1), new Point(X(last.Item1), Y(last.Item2)), 2.5, 2.5);
+        dc.DrawEllipse(brush, Draw.Pen(Theme.Surface, 1), new Point(X(last.Item1), Y(last.Item2)), 2.5, 2.5);
     }
 }
 
@@ -131,6 +158,7 @@ public sealed class HistoryChart : FrameworkElement
     public ChartRange Range { get; set; } = ChartRange.Session;
     public DateTimeOffset? SessionReset { get; set; }
     public double? ProjectedAtReset { get; set; }   // 세션 보기 예측선 끝값
+    public double? ThresholdLine { get; set; }       // 경고선 (%)
 
     private Point? _mouse;
 
@@ -175,11 +203,20 @@ public sealed class HistoryChart : FrameworkElement
             dc.DrawText(ft, new Point(L - 6 - ft.Width, y - ft.Height / 2));
         }
 
+        // 경고선 (점선, 라벨은 텍스트 색)
+        if (ThresholdLine is { } thr && thr is > 0 and < 100)
+        {
+            double y = Math.Round(Y(thr)) + 0.5;
+            dc.DrawLine(Draw.Pen(Theme.Warning, 1, dashed: true), new Point(plot.Left, y), new Point(plot.Right, y));
+            var ft = Draw.Text(this, $"경고 {thr:0}%", 9, Theme.TextSecondary);
+            dc.DrawText(ft, new Point(plot.Right - ft.Width, y - ft.Height - 1));
+        }
+
         // x축 라벨 4개
         for (int i = 0; i <= 3; i++)
         {
             var t = start + TimeSpan.FromSeconds(span * i / 3);
-            string s = Range == ChartRange.Week ? t.ToLocalTime().ToString("M/d") : t.ToLocalTime().ToString("HH:mm");
+            string s = Range == ChartRange.Week ? t.ToLocalTime().ToString("M'/'d") : t.ToLocalTime().ToString("HH:mm");
             var ft = Draw.Text(this, s, 10, Theme.TextSecondary);
             double x = X(t) - ft.Width / 2;
             x = Math.Clamp(x, plot.Left - 4, plot.Right - ft.Width + 4);
@@ -223,7 +260,7 @@ public sealed class HistoryChart : FrameworkElement
 
             var lines = new List<(string text, Brush? swatch)>
             {
-                (near.T.ToLocalTime().ToString(Range == ChartRange.Week ? "M/d HH:mm" : "HH:mm"), null),
+                (near.T.ToLocalTime().ToString(Range == ChartRange.Week ? "M'/'d HH:mm" : "HH:mm"), null),
                 ($"세션 {Fmt.Pct(near.H5)}", Theme.SessionBrush),
                 ($"주간 {Fmt.Pct(near.D7)}", Theme.WeeklyBrush),
             };

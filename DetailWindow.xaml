@@ -34,8 +34,12 @@
             <!-- 헤더 -->
             <DockPanel LastChildFill="False">
                 <TextBlock x:Name="TitleText" Text="Claude 사용량" FontSize="14" FontWeight="SemiBold" DockPanel.Dock="Left"/>
-                <Button x:Name="BtnRefresh" Style="{StaticResource Chip}" DockPanel.Dock="Right" Margin="0" Padding="8,2"
-                        Content="⟳ 새로고침" Click="OnRefresh"/>
+                <Button x:Name="BtnSettings" Style="{StaticResource Chip}" DockPanel.Dock="Right" Margin="0" Padding="8,2"
+                        Content="⚙" ToolTip="설정" Click="OnSettings"/>
+                <Button x:Name="BtnBriefing" Style="{StaticResource Chip}" DockPanel.Dock="Right" Margin="0,0,6,0" Padding="8,2"
+                        Content="브리핑" Click="OnBriefing"/>
+                <Button x:Name="BtnRefresh" Style="{StaticResource Chip}" DockPanel.Dock="Right" Margin="0,0,6,0" Padding="8,2"
+                        Content="⟳" ToolTip="새로고침" Click="OnRefresh"/>
                 <TextBlock x:Name="Updated" DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Center"/>
             </DockPanel>
 
@@ -63,7 +67,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="K1" Text="세션 리셋"/>
                 <TextBlock x:Name="V1" Grid.Column="1"/>
@@ -71,6 +75,8 @@
                 <TextBlock x:Name="V2" Grid.Row="1" Grid.Column="1" Margin="0,3,0,0"/>
                 <TextBlock x:Name="K3" Grid.Row="2" Text="예측" Margin="0,3,0,0"/>
                 <TextBlock x:Name="V3" Grid.Row="2" Grid.Column="1" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="K4" Grid.Row="3" Text="Claude 상태" Margin="0,3,0,0"/>
+                <TextBlock x:Name="V4" Grid.Row="3" Grid.Column="1" Margin="0,3,0,0" TextWrapping="Wrap"/>
             </Grid>
 
             <TextBlock x:Name="Others" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>

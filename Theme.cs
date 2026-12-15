@@ -23,7 +23,9 @@ public sealed class Theme
     public Brush Warning { get; }
     public Brush Critical { get; }
 
-    private Theme(bool light)
+    public Brush? Plate { get; }   // 위젯 배경판 (설정: 반투명/불투명)
+
+    private Theme(bool light, string sessionColor, string background)
     {
         IsLight = light;
         Surface = B(light ? "#FFFFFF" : "#191919");
@@ -32,15 +34,34 @@ public sealed class Theme
         TextSecondary = B(light ? "#666666" : "#9C9C9C");
         Track = B(light ? "#E2E2E2" : "#3A3A3A");
         Grid = B(light ? "#EBEBEB" : "#2C2C2C");
-        Session = C(light ? "#257DE0" : "#338CED");
+        Session = sessionColor switch
+        {
+            "aqua" => C(light ? "#00B894" : "#00A888"),
+            "violet" => C(light ? "#6A4CE2" : "#9887EF"),
+            _ => C(light ? "#257DE0" : "#338CED"),
+        };
         Weekly = C(light ? "#F47230" : "#E76624");
         SessionBrush = Freeze(new SolidColorBrush(Session));
         WeeklyBrush = Freeze(new SolidColorBrush(Weekly));
         Warning = B(light ? "#B37400" : "#FBB315");
         Critical = B("#DC3C3D");
+        Good = B("#0AAC23");
+        Plate = background switch
+        {
+            "subtle" => B(light ? "#B3FFFFFF" : "#B3202020"),
+            "solid" => B(light ? "#FFFFFF" : "#202020"),
+            _ => null,
+        };
     }
 
-    public static Theme Current() => new(TaskbarIsLight());
+    public Brush Good { get; }
+
+    public static Theme Current()
+    {
+        var s = Settings.Current;
+        bool light = s.ThemeMode switch { "light" => true, "dark" => false, _ => TaskbarIsLight() };
+        return new Theme(light, s.SessionColor, s.Background);
+    }
 
     /// <summary>작업표시줄은 "시스템" 테마(SystemUsesLightTheme)를 따름.</summary>
     public static bool TaskbarIsLight()
@@ -49,7 +70,7 @@ public sealed class Theme
         return k?.GetValue("SystemUsesLightTheme") is int v && v == 1;
     }
 
-    public Brush StatusFor(double pct) => pct >= 95 ? Critical : Warning;
+    public Brush StatusFor(double usedPct) => usedPct >= Settings.Current.CriticalAt ? Critical : Warning;
 
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     private static Brush B(string hex) => Freeze(new SolidColorBrush(C(hex)));
@@ -77,7 +98,7 @@ public static class Fmt
         var d = at.Value - DateTimeOffset.Now;
         string when = local.Date == DateTime.Today
             ? local.ToString("HH:mm")
-            : local.ToString("M/d(ddd) HH:mm", new System.Globalization.CultureInfo("ko-KR"));
+            : local.ToString("M'/'d(ddd) HH:mm", new System.Globalization.CultureInfo("ko-KR"));
         string left = d <= TimeSpan.Zero ? "곧"
             : d.TotalHours < 1 ? $"{(int)Math.Ceiling(d.TotalMinutes)}분 후"
             : d.TotalHours < 24 ? $"{(int)d.TotalHours}시간 {d.Minutes}분 후"
@@ -86,6 +107,9 @@ public static class Fmt
     }
 
     public static string Pct(double? v) => v is null ? "--" : $"{Math.Round(v.Value):0}%";
+
+    /// <summary>설정(사용%/남은%)에 맞춘 표시값.</summary>
+    public static string Shown(double? used) => used is null ? "--" : Pct(Settings.Current.Shown(used.Value));
 
     public static string FriendlyKey(string key) => key switch
     {

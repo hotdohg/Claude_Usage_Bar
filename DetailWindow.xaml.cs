@@ -1,35 +1,40 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace ClaudeUsageBar;
 
 public partial class DetailWindow : Window
 {
-    private readonly TaskbarWindow _owner;
-    private ChartRange _range = ChartRange.Session;
+    private readonly UsageService _svc = UsageService.Instance;
+    private ChartRange _range;
+    private Theme _theme = Theme.Current();
 
-    public DetailWindow(TaskbarWindow owner)
+    public DetailWindow()
     {
-        _owner = owner;
         InitializeComponent();
+        _range = Enum.TryParse<ChartRange>(Settings.Current.DetailRange, out var r) ? r : ChartRange.Session;
         ApplyTheme();
     }
 
     public void ApplyTheme()
     {
-        var t = _owner.CurrentTheme;
+        var t = _theme = Theme.Current();
         Card.Background = t.Surface;
         Card.BorderBrush = t.Border;
         Foreground = t.TextPrimary;
-        foreach (var tb in new[] { TitleText, LegSession, LegWeekly, V1, V2, V3 }) tb.Foreground = t.TextPrimary;
-        foreach (var tb in new[] { Updated, K1, K2, K3, Others }) tb.Foreground = t.TextSecondary;
+        foreach (var tb in new[] { TitleText, LegSession, LegWeekly, V1, V2, V3, V4 }) tb.Foreground = t.TextPrimary;
+        foreach (var tb in new[] { Updated, K1, K2, K3, K4, Others }) tb.Foreground = t.TextSecondary;
         Error.Foreground = t.Critical;
         SwSession.Background = t.SessionBrush;
         SwWeekly.Background = t.WeeklyBrush;
-        BtnRefresh.Background = Brushes.Transparent;
-        BtnRefresh.BorderBrush = t.Border;
-        BtnRefresh.Foreground = t.TextPrimary;
+        foreach (var b in new[] { BtnRefresh, BtnBriefing, BtnSettings })
+        {
+            b.Background = Brushes.Transparent;
+            b.BorderBrush = t.Border;
+            b.Foreground = t.TextPrimary;
+        }
         Chart.Theme = t;
         StyleChips();
         Refresh();
@@ -37,24 +42,28 @@ public partial class DetailWindow : Window
 
     private void StyleChips()
     {
-        var t = _owner.CurrentTheme;
         foreach (var (b, r) in new[] { (BtnSession, ChartRange.Session), (BtnDay, ChartRange.Day), (BtnWeek, ChartRange.Week) })
         {
             bool on = r == _range;
-            b.Background = on ? t.TextPrimary : Brushes.Transparent;
-            b.Foreground = on ? t.Surface : t.TextSecondary;
-            b.BorderBrush = on ? t.TextPrimary : t.Border;
+            b.Background = on ? _theme.TextPrimary : Brushes.Transparent;
+            b.Foreground = on ? _theme.Surface : _theme.TextSecondary;
+            b.BorderBrush = on ? _theme.TextPrimary : _theme.Border;
         }
     }
 
+    private static string Leg(double? used) =>
+        used is null ? "--" : Settings.Current.ValueMode == "remaining"
+            ? $"{Fmt.Pct(100 - used)} 남음" : $"{Fmt.Pct(used)} 사용";
+
     public void Refresh()
     {
-        var s = _owner.Last;
-        var history = _owner.History.Samples;
+        var s = _svc.Last;
+        var st = Settings.Current;
+        var history = _svc.History.Samples;
 
         Updated.Text = s is null ? "" : $"갱신 {s.FetchedAt:HH:mm}";
-        LegSession.Text = $"5시간 세션 {Fmt.Pct(s?.FiveHour?.Utilization)}";
-        LegWeekly.Text = $"7일 주간 {Fmt.Pct(s?.SevenDay?.Utilization)}";
+        LegSession.Text = $"5시간 세션 {Leg(s?.FiveHour?.Utilization)}";
+        LegWeekly.Text = $"7일 주간 {Leg(s?.SevenDay?.Utilization)}";
         V1.Text = Fmt.Long(s?.FiveHour?.ResetsAt);
         V2.Text = Fmt.Long(s?.SevenDay?.ResetsAt);
 
@@ -68,6 +77,12 @@ public partial class DetailWindow : Window
         else
             V3.Text = $"지금 속도(시간당 +{proj.PerHour:0}%)면 리셋 때 약 {proj.ProjectedAtReset:0}% — 여유 있음";
 
+        if (!st.CheckStatus) V4.Text = "확인 안 함 (설정에서 켤 수 있음)";
+        else if (_svc.Status is { } cs)
+            V4.Text = cs.IsOk ? "정상 운영 중"
+                : $"⚠ {cs.Korean}" + (cs.Incidents.Count > 0 ? $" — {cs.Incidents[0]}" : "");
+        else V4.Text = "확인 중…";
+
         if (s is { Others.Count: > 0 })
         {
             Others.Text = "기타 한도: " + string.Join(" · ",
@@ -76,7 +91,7 @@ public partial class DetailWindow : Window
         }
         else Others.Visibility = Visibility.Collapsed;
 
-        if (_owner.LastError is { } err)
+        if (_svc.LastError is { } err)
         {
             Error.Text = "⚠ " + err;
             Error.Visibility = Visibility.Visible;
@@ -86,7 +101,8 @@ public partial class DetailWindow : Window
         Chart.Samples = history;
         Chart.Range = _range;
         Chart.SessionReset = s?.FiveHour?.ResetsAt;
-        Chart.ProjectedAtReset = _range == ChartRange.Session ? proj?.ProjectedAtReset : null;
+        Chart.ProjectedAtReset = _range == ChartRange.Session && st.ShowProjection ? proj?.ProjectedAtReset : null;
+        Chart.ThresholdLine = st.ShowThresholdLine ? st.WarnAt : null;
         Chart.InvalidateVisual();
     }
 
@@ -97,22 +113,26 @@ public partial class DetailWindow : Window
         Refresh();
     }
 
-    private async void OnRefresh(object sender, RoutedEventArgs e) => await _owner.RefreshAsync();
+    private async void OnRefresh(object sender, RoutedEventArgs e)
+    {
+        await _svc.RefreshAsync();
+        await _svc.RefreshStatusAsync();
+    }
+
+    private void OnBriefing(object sender, RoutedEventArgs e) { Hide(); App.ShowBriefing(); }
+    private void OnSettings(object sender, RoutedEventArgs e) { Hide(); App.ShowSettings(); }
 
     /// <summary>위젯 바로 위(작업표시줄 위쪽)에 띄움. 좌표는 모두 물리 픽셀, 위젯이 있는 모니터 기준.</summary>
     internal void ShowNear(Bar bar, Native.RECT widget)
     {
         Refresh();
         Show();
-        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-
-        // 1) 먼저 대상 모니터로 옮겨서 그 모니터 DPI로 크기가 정해지게 함
+        var hwnd = new WindowInteropHelper(this).Handle;
         Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, bar.MonitorRect.Left + 10, bar.MonitorRect.Top + 10, 0, 0,
             Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         UpdateLayout();
         Native.GetWindowRect(hwnd, out var me);
 
-        // 2) 위젯 가운데 위/아래에 배치, 모니터 밖으로 안 나가게
         var m = bar.MonitorRect;
         int x = (widget.Left + widget.Right) / 2 - me.Width / 2;
         bool taskbarAtBottom = bar.Band.Top > m.Top + m.Height / 2;
