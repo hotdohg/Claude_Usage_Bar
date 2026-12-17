@@ -16,13 +16,14 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 
 | 버전 | 받기 | 내용 |
 |---|---|---|
-| **v0.5 (최신)** | [⬇ ClaudeUsageBar-v0.5.zip](../../raw/main/downloads/ClaudeUsageBar-v0.5.zip) | 퇴근시간 계산기(퇴근까지·점심까지, 반차·조퇴 조정), 근무 타일, 화면 끄기·잠금 버튼, 주간 근무시간 합계(52시간), 빠른 메모, 작게 모드 글자 잘림 수정 |
+| **v0.6 (최신)** | [⬇ ClaudeUsageBar-v0.6.zip](../../raw/main/downloads/ClaudeUsageBar-v0.6.zip) | 근무 타일 접기·닫기·따로 띄우기·붙는 쪽·크기·항목·버튼 설정, 요일별 근무, 휴게시간 여러 개, 공휴일 자동 휴무, 유연근무(코어타임) |
+| v0.5 | [⬇ ClaudeUsageBar-v0.5.zip](../../raw/main/downloads/ClaudeUsageBar-v0.5.zip) | 퇴근시간 계산기(퇴근까지·점심까지, 반차·조퇴 조정), 근무 타일, 화면 끄기·잠금 버튼, 주간 근무시간 합계(52시간), 빠른 메모, 작게 모드 글자 잘림 수정 |
 | v0.4 | [⬇ ClaudeUsageBar-v0.4.zip](../../raw/main/downloads/ClaudeUsageBar-v0.4.zip) | 바탕화면에 떠 있는 위젯(작게/보통/크게, 항상 위·바탕화면, 투명도, 고정, 클릭 통과, 자석), 트레이 아이콘, 단축키, Claude 바로 열기 |
 | v0.3 | [⬇ ClaudeUsageBar-v0.3.zip](../../raw/main/downloads/ClaudeUsageBar-v0.3.zip) | 설정 창, 다중 모니터 표시, 테마·그래프 설정, 알림, 사용량 브리핑, Claude 서비스 상태 |
 | v0.2 | [⬇ ClaudeUsageBar-v0.2.zip](../../raw/main/downloads/ClaudeUsageBar-v0.2.zip) | 모니터 간 이동, Claude 데스크톱 앱 사용자용 claude.ai 로그인 |
 | v0.1 | [⬇ ClaudeUsageBar-v0.1.zip](../../raw/main/downloads/ClaudeUsageBar-v0.1.zip) | 첫 버전 — Claude Code 로그인 필요, 미니 차트, 상세 차트 |
 
-zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **v0.5**를 받으세요.
+zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **v0.6**을 받으세요.
 
 ## 실행 방법
 
@@ -38,7 +39,8 @@ zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있�
    - 부팅 때 자동 실행: 우클릭 → **Windows 시작 시 실행**
 6. (v0.4) 바탕화면 위젯: 우클릭 → **떠 있는 위젯** 체크 → 원하는 곳으로 끌어 두기. 우클릭으로 크기·투명도·고정·클릭 통과 설정
    - 단축키: `Ctrl+Alt+C` 위젯 보이기/숨기기 · `Ctrl+Alt+D` 상세 차트 · `Ctrl+Alt+L` 클릭 통과 켜기/끄기
-7. (v0.5) 퇴근시간: 우클릭 → 설정 → **근무** 탭에서 출근·근무·점심 시각 입력. 반차·조퇴인 날은 우클릭 → 근무 → **오늘 근무 조정**
+7. 퇴근시간: 우클릭 → 설정 → **근무** 탭에서 요일별 출근·근무 시간, 휴게시간, 공휴일, 유연근무 설정. 반차·조퇴인 날은 우클릭 → 근무 → **오늘 근무 조정**
+8. (v0.6) 근무 타일: 타일의 ▾ 접기 · × 닫기, 트레이 메뉴 → **근무 타일**에서 붙이기/따로 띄우기/끄기, 타일 우클릭으로 크기·붙는 쪽·항목·버튼
 
 | 문제 | 해결 |
 |---|---|
@@ -56,6 +58,7 @@ zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있�
 | [`v0.3/`](v0.3) | 설정 창, 다중 모니터, 테마·그래프, 알림, 브리핑 |
 | [`v0.4/`](v0.4) | 떠 있는 위젯, 트레이 아이콘, 단축키, Claude 바로 열기 |
 | [`v0.5/`](v0.5) | 퇴근시간 계산기, 근무 타일, 화면 끄기·잠금, 주간 근무시간, 빠른 메모 |
+| [`v0.6/`](v0.6) | 근무 타일 켜고 끄기·따로 띄우기·타일 설정, 요일별·휴게시간·공휴일·유연근무 |
 
 각 폴더가 독립된 프로젝트입니다. 직접 빌드: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 설치 → 버전 폴더의 `build.bat` 실행 → `publish\ClaudeUsageBar.exe`
 
