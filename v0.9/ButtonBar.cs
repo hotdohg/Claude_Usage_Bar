@@ -21,6 +21,8 @@ internal sealed class ButtonBar : Window
     private readonly TextBlock _grip = new() { Text = "⋮⋮", Cursor = Cursors.SizeAll, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, ToolTip = "잡고 끌어서 이동" };
     private readonly StackPanel _buttons = new();
     private readonly StackPanel _launch = new();
+    private readonly DockPanel _dockRoot = new() { LastChildFill = true };
+    private readonly System.Windows.Controls.Primitives.UniformGrid _grid = new();
     private readonly DispatcherTimer _guard = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private IntPtr _hwnd;
     private bool _hiddenForFullscreen, _dragging;
@@ -77,68 +79,101 @@ internal sealed class ButtonBar : Window
         ApplySettings();
     }
 
+    /// <summary>지금 붙어 있는 쪽 (따로면 "free").</summary>
+    private static string DockSide => WantsDock ? Settings.Current.BarDock : "free";
+
     public void ApplySettings()
     {
         var s = Settings.Current;
         var t = Theme.Current();
         double f = UiFont.K;
-        bool vertical = s.BarVertical;
+        string dock = DockSide;
+        bool docked = dock != "free";
+        // 위·아래에 붙으면 가로, 왼쪽·오른쪽에 붙으면 세로. 따로면 설정한 방향
+        bool vertical = docked ? dock is "left" or "right" : s.BarVertical;
         FontFamily = UiFont.Family;
         _card.Background = t.Plate is { } p && s.Background == "solid" ? p : t.FloatingPlate;
         _card.BorderBrush = t.Border;
-        _card.Padding = new Thickness(6, 6, 6, 2);
+        _card.Padding = docked ? new Thickness(4, 4, 4, 4) : new Thickness(6, 6, 6, 2);
         Opacity = s.FloatOpacity / 100.0;
         Topmost = s.FloatLayer == "top";
 
-        _root.Children.Clear();
-        _root.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
         _grip.FontSize = 12 * f;
         _grip.Foreground = t.TextSecondary;
-        _grip.Margin = vertical ? new Thickness(0, 0, 0, 4) : new Thickness(2, 0, 6, 4);
         _grip.Text = vertical ? "⋯" : "⋮";
-        _root.Children.Add(_grip);
 
-        // 가로: 한 줄로 쭉, 세로: 한 칸씩 아래로
-        foreach (var sp in new[] { _buttons, _launch })
-        {
-            sp.Children.Clear();
-            sp.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        }
-
+        // 버튼 + 빠른 실행 (공통)
+        var items = new List<Button>();
         if (s.ButtonsMode == "separate")
             foreach (var (key, text, tip, act) in WorkTile.ButtonDefs)
             {
                 if (!WorkTile.ButtonOn(key)) continue;
                 var b = new Button
                 {
-                    Content = text, ToolTip = tip, Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(0, 0, 4, 4),
+                    Content = text, ToolTip = tip, Padding = new Thickness(7, 2, 7, 2),
                     Cursor = Cursors.Hand, Focusable = false, Template = CardView.ChipTemplate, FontSize = 11 * f,
                     Background = Brushes.Transparent, Foreground = t.TextSecondary, BorderBrush = t.Border,
-                    HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
                 };
                 b.Click += (_, _) => act();
-                _buttons.Children.Add(b);
+                items.Add(b);
             }
+        int nButtons = items.Count;
         if (s.LaunchMode == "separate")
-            foreach (var it in WorkTile.LaunchItems())
-            {
-                var b = WorkTile.LaunchChip(it, f, t);
-                if (vertical) b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                _launch.Children.Add(b);
-            }
+            foreach (var it in WorkTile.LaunchItems()) items.Add(WorkTile.LaunchChip(it, f, t));
 
-        if (_buttons.Children.Count > 0) _root.Children.Add(_buttons);
-        if (_launch.Children.Count > 0)
+        _root.Children.Clear();
+        _buttons.Children.Clear();
+        _launch.Children.Clear();
+        _grid.Children.Clear();
+        _dockRoot.Children.Clear();
+
+        if (docked)
         {
-            if (_buttons.Children.Count > 0)
-                _root.Children.Add(new Border
-                {
-                    Background = t.Border,
-                    Width = vertical ? double.NaN : 1, Height = vertical ? 1 : double.NaN,
-                    Margin = vertical ? new Thickness(0, 0, 0, 4) : new Thickness(0, 2, 4, 6),
-                });
-            _root.Children.Add(_launch);
+            // 붙었을 때: 위젯 폭(높이)만큼 늘이고 버튼들이 칸을 똑같이 나눔 — ⋮ | LCD 서버 | 진행중
+            _grip.Margin = vertical ? new Thickness(0, 0, 0, 2) : new Thickness(2, 0, 4, 0);
+            DockPanel.SetDock(_grip, vertical ? Dock.Top : Dock.Left);
+            _dockRoot.Children.Add(_grip);
+            foreach (var b in items)
+            {
+                b.Margin = new Thickness(2);
+                b.HorizontalAlignment = HorizontalAlignment.Stretch;
+                b.VerticalAlignment = VerticalAlignment.Stretch;
+                _grid.Children.Add(b);
+            }
+            _dockRoot.Children.Add(_grid);
+            _card.Child = _dockRoot;
+            FitDockSize();
+        }
+        else
+        {
+            _card.Child = _root;
+            ClearValue(WidthProperty);
+            ClearValue(HeightProperty);
+            SizeToContent = SizeToContent.WidthAndHeight;
+            _root.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+            _grip.Margin = vertical ? new Thickness(0, 0, 0, 4) : new Thickness(2, 0, 6, 4);
+            DockPanel.SetDock(_grip, Dock.Left);
+            _root.Children.Add(_grip);
+            foreach (var sp in new[] { _buttons, _launch }) sp.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var b = items[i];
+                b.Margin = new Thickness(0, 0, 4, 4);
+                b.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+                (i < nButtons ? _buttons : _launch).Children.Add(b);
+            }
+            if (_buttons.Children.Count > 0) _root.Children.Add(_buttons);
+            if (_launch.Children.Count > 0)
+            {
+                if (_buttons.Children.Count > 0)
+                    _root.Children.Add(new Border
+                    {
+                        Background = t.Border,
+                        Width = vertical ? double.NaN : 1, Height = vertical ? 1 : double.NaN,
+                        Margin = vertical ? new Thickness(0, 0, 0, 4) : new Thickness(0, 2, 4, 6),
+                    });
+                _root.Children.Add(_launch);
+            }
         }
         ToolTip = s.FloatLocked ? "위치 고정됨 · 우클릭: 메뉴"
             : s.BarDock != "free" ? "끌기: 떼어내기 · Shift+끌기: 위젯째 이동 · 우클릭: 메뉴"
@@ -171,9 +206,42 @@ internal sealed class ButtonBar : Window
 
     /// <summary>저장된 위치로. 처음이면 주 모니터 오른쪽 아래.</summary>
     /// <summary>위젯 옆 붙는 자리로 (붙여 둔 경우만, 끄는 중엔 안 함).</summary>
+    /// <summary>
+    /// 붙었을 때 크기: 위·아래면 위젯 폭, 왼쪽·오른쪽이면 위젯 높이. 버튼이 한 줄에 다 안 들어가면 줄을 늘려 똑같이 나눔.
+    /// </summary>
+    private void FitDockSize()
+    {
+        var fw = App.Floating;
+        if (fw is null || DockSide == "free") return;
+        bool vertical = DockSide is "left" or "right";
+        int n = Math.Max(1, _grid.Children.Count);
+        if (vertical)
+        {
+            if (Math.Abs(Height - fw.ActualHeight) > 0.5 || SizeToContent != SizeToContent.Width) Height = fw.ActualHeight;
+            SizeToContent = SizeToContent.Width;
+            _grid.Columns = 1;
+            _grid.Rows = n;
+            return;
+        }
+        if (Math.Abs(Width - fw.ActualWidth) > 0.5 || SizeToContent != SizeToContent.Height) Width = fw.ActualWidth;
+        SizeToContent = SizeToContent.Height;
+        // 칸 하나에 가장 긴 버튼이 들어가게 열 수를 정함 (모자라면 두 줄로)
+        double widest = 0;
+        foreach (UIElement c in _grid.Children)
+        {
+            c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            widest = Math.Max(widest, c.DesiredSize.Width);
+        }
+        double avail = fw.ActualWidth - 12 /*그림자*/ - 2 /*테두리*/ - 8 /*안쪽*/ - (_grip.ActualWidth > 0 ? _grip.ActualWidth : 10) - 6;
+        int cols = widest <= 0 ? n : Math.Clamp((int)(avail / widest), 1, n);
+        _grid.Columns = cols;
+        _grid.Rows = (n + cols - 1) / cols;
+    }
+
     internal void FollowDock(FloatingWindow f)
     {
         if (_hwnd == IntPtr.Zero || _dragging || !WantsDock || App.Floating != f) return;
+        FitDockSize();   // 위젯 크기가 바뀌었으면 막대도 같이
         UpdateLayout();
         var me = Rect();
         var (x, y) = f.DockPos(Settings.Current.BarDock, me.Width, me.Height, forBar: true);
