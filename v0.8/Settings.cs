@@ -216,6 +216,8 @@ public sealed class Settings
         if (DurationStyle is not ("HM" or "hm" or "ko" or "colon")) DurationStyle = "HM";
         if (HourRound is not ("floor" or "round" or "ceil" or "decimal")) HourRound = "floor";
         FontName ??= "";
+        // v0.8.1: 화면 가장자리로 끌 때 창 맞춤으로 커진 채 저장된 크기 되돌리기
+        if (FloatWidth > 900 || FloatHeight > 800) FloatWidth = FloatHeight = null;
         FontScale = Math.Clamp(FontScale, 80, 150);
         if (ButtonsMode is not ("tile" or "separate")) ButtonsMode = "tile";
         if (LaunchMode is not ("tile" or "separate")) LaunchMode = "tile";

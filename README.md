@@ -16,7 +16,7 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 
 | 버전 | 받기 | 내용 |
 |---|---|---|
-| **v0.8 (최신)** | [⬇ ClaudeUsageBar-v0.8.zip](../../raw/main/downloads/ClaudeUsageBar-v0.8.zip) | 글꼴·글자 크기, 시간 표기 방식(1H19M/1h 19m/1시간 19분/1:19)·시간만 반올림, 근무 타일을 사용량 위로, 펼칠 때 화면 밖으로 나가던 문제 수정, 버튼 막대(버튼·빠른 실행 따로 빼기) |
+| **v0.8.1 (최신)** | [⬇ ClaudeUsageBar-v0.8.zip](../../raw/main/downloads/ClaudeUsageBar-v0.8.zip) | 화면 가장자리로 끌면 커지던 문제 수정 · 글꼴·글자 크기, 시간 표기 방식(1H19M/1h 19m/1시간 19분/1:19)·시간만 반올림, 근무 타일을 사용량 위로, 펼칠 때 화면 밖으로 나가던 문제 수정, 버튼 막대(버튼·빠른 실행 따로 빼기) |
 | v0.7 | [⬇ ClaudeUsageBar-v0.7.zip](../../raw/main/downloads/ClaudeUsageBar-v0.7.zip) | 빠른 실행, 할 일, 타이머·스톱워치, 시간 표기 선택(시/시분/시분초), 작업표시줄 표시 선택, 0900 → 09:00 입력, 기능별 켜고 끄기 |
 | v0.6 | [⬇ ClaudeUsageBar-v0.6.zip](../../raw/main/downloads/ClaudeUsageBar-v0.6.zip) | 근무 타일 접기·닫기·따로 띄우기·붙는 쪽·크기·항목·버튼 설정, 요일별 근무, 휴게시간 여러 개, 공휴일 자동 휴무, 유연근무(코어타임) |
 | v0.5 | [⬇ ClaudeUsageBar-v0.5.zip](../../raw/main/downloads/ClaudeUsageBar-v0.5.zip) | 퇴근시간 계산기(퇴근까지·점심까지, 반차·조퇴 조정), 근무 타일, 화면 끄기·잠금 버튼, 주간 근무시간 합계(52시간), 빠른 메모, 작게 모드 글자 잘림 수정 |

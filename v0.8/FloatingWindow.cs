@@ -25,6 +25,7 @@ internal sealed class FloatingWindow : Window
     private string _builtSize = "";
     private IntPtr _hwnd;
     private bool _hiddenForFullscreen, _applying;
+    private bool _dragging;   // 끄는 중: Windows 창 맞춤(화면 반쪽·최대화)이 크기를 못 바꾸게
     private WorkTile? _tile;
 
     public FloatingWindow()
@@ -58,6 +59,7 @@ internal sealed class FloatingWindow : Window
 
         PreviewMouseLeftButtonDown += OnDown;
         SizeChanged += (_, _) => { SaveSize(); FollowTile(); };
+        StateChanged += (_, _) => { if (WindowState != WindowState.Normal) Dispatcher.BeginInvoke(() => WindowState = WindowState.Normal); };
         ContextMenu = WidgetMenu.BuildForFloating(this);
         ApplySettings();   // 크기를 먼저 정해야 처음 위치 계산이 맞음
     }
@@ -70,6 +72,9 @@ internal sealed class FloatingWindow : Window
         "small" => (UsageBarView.Dims().width + 14, 60, 0, 0),
         _ => (280, 190, 230, 160),
     };
+
+    /// <summary>카드 최대 크기(DIP). 이보다 크게 저장돼 있으면(예전 창 맞춤 문제) 기본 크기로.</summary>
+    internal const double MaxCardW = 900, MaxCardH = 800;
 
     public void ApplySettings()
     {
@@ -99,6 +104,8 @@ internal sealed class FloatingWindow : Window
         var (w, h, minW, minH) = DefaultSize(s.FloatSize);
         bool card = s.FloatSize != "small";
         MinWidth = minW; MinHeight = minH;
+        MaxWidth = card ? MaxCardW : double.PositiveInfinity;
+        MaxHeight = card ? MaxCardH : double.PositiveInfinity;
         if (card)
         {
             Width = s.FloatWidth is { } fw && fw >= minW ? fw : w;
@@ -144,6 +151,9 @@ internal sealed class FloatingWindow : Window
         int ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW | Native.WS_EX_LAYERED;
         ex = Settings.Current.FloatClickThrough ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
         Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, ex);
+        // 최대화 상자 없애기 → 화면 위쪽으로 끌어도 최대화(전체화면 크기) 안 됨
+        int st = Native.GetWindowLong(_hwnd, Native.GWL_STYLE) & ~(Native.WS_MAXIMIZEBOX | Native.WS_MINIMIZEBOX);
+        Native.SetWindowLong(_hwnd, Native.GWL_STYLE, st);
     }
 
     private void SendToBottom()
@@ -219,7 +229,8 @@ internal sealed class FloatingWindow : Window
     public void DragFromTile()
     {
         var before = Rect();
-        Native.BeginDrag(_hwnd);
+        _dragging = true;
+        try { Native.BeginDrag(_hwnd); } finally { _dragging = false; }
         var after = Rect();
         if (Math.Abs(after.Left - before.Left) > 3 || Math.Abs(after.Top - before.Top) > 3) SavePosition();
         if (Settings.Current.FloatLayer == "desktop") SendToBottom();
@@ -250,6 +261,15 @@ internal sealed class FloatingWindow : Window
         Native.SetWindowPos(_hwnd, IntPtr.Zero, wa.Left + 20, wa.Top + 20, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | 0x4 /*NOZORDER*/);
         UpdateLayout();
         var me = Rect();
+        if (s.FloatSize != "small" && (me.Width > wa.Width * 0.7 || me.Height > wa.Height * 0.7))
+        {
+            // 화면 반쪽만 하게 커진 채 저장돼 있으면 기본 크기로 되돌림
+            s.FloatWidth = s.FloatHeight = null;
+            s.Save(notify: false);
+            ApplySettings();
+            UpdateLayout();
+            me = Rect();
+        }
         var (el, et, er, eb) = TileExt();
         int x = s.FloatX is { } fx ? wa.Left + fx : wa.Right - me.Width - er - (int)(16 * bar.Scale);
         int y = s.FloatY is { } fy ? wa.Top + fy : wa.Bottom - me.Height - eb - (int)(16 * bar.Scale);
@@ -274,7 +294,7 @@ internal sealed class FloatingWindow : Window
 
     private void SaveSize()
     {
-        if (_applying || !IsLoaded || Settings.Current.FloatSize == "small") return;
+        if (_applying || _dragging || !IsLoaded || Settings.Current.FloatSize == "small" || WindowState != WindowState.Normal) return;
         var s = Settings.Current;
         s.FloatWidth = Math.Round(ActualWidth);
         s.FloatHeight = Math.Round(ActualHeight);
@@ -305,7 +325,10 @@ internal sealed class FloatingWindow : Window
         var before = Rect();
         if (!Settings.Current.FloatLocked)
         {
+            _dragging = true;
             try { DragMove(); } catch (InvalidOperationException) { }
+            finally { _dragging = false; }
+            if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
         }
         var after = Rect();
         bool moved = Math.Abs(after.Left - before.Left) > 3 || Math.Abs(after.Top - before.Top) > 3;
@@ -317,6 +340,20 @@ internal sealed class FloatingWindow : Window
     /// <summary>끄는 동안 화면 가장자리(작업 영역) 가까이 가면 착 붙임.</summary>
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        // 끄는 동안 Windows 창 맞춤(가장자리 → 화면 반쪽, 위쪽 → 최대화)이 크기·위치를 바꾸려 하면 막음
+        if (msg == Native.WM_WINDOWPOSCHANGING && _dragging)
+        {
+            var wp = Marshal.PtrToStructure<Native.WINDOWPOS>(lParam);
+            if ((wp.flags & Native.SWP_NOSIZE) == 0)
+            {
+                var cur = Rect();
+                if (wp.cx != cur.Width || wp.cy != cur.Height)
+                {
+                    wp.flags |= Native.SWP_NOSIZE | Native.SWP_NOMOVE;
+                    Marshal.StructureToPtr(wp, lParam, false);
+                }
+            }
+        }
         if (msg == Native.WM_MOVING && Settings.Current.FloatSnap)
         {
             var r = Marshal.PtrToStructure<Native.RECT>(lParam);
