@@ -49,6 +49,7 @@ internal sealed class WorkTile : Window
     private IntPtr _hwnd;
     private bool _hiddenForFullscreen;
     private bool _dragging;   // 끄는 중엔 위젯을 따라가지 않음
+    private DragTrack? _track;
     private Theme _t = Theme.Current();
 
     public bool Standalone => _owner is null;
@@ -423,8 +424,8 @@ internal sealed class WorkTile : Window
         switch (Settings.Current.TileSide)
         {
             case "above": x = o.Left; y = o.Top + join - me.Height; break;
-            case "left": x = o.Left + join - me.Width; y = o.Top; break;
-            case "right": x = o.Right - join; y = o.Top; break;
+            case "left": x = o.Left + join - me.Width; y = o.Top + (o.Height - me.Height) / 2; break;   // 세로 가운데
+            case "right": x = o.Right - join; y = o.Top + (o.Height - me.Height) / 2; break;
             default: x = o.Left; y = o.Bottom - join; break;
         }
         Native.SetWindowPos(_hwnd, IntPtr.Zero, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | 0x4 /*NOZORDER*/);
@@ -446,8 +447,9 @@ internal sealed class WorkTile : Window
 
         var before = Rect();
         _dragging = true;
+        _track = new DragTrack(_hwnd);
         try { DragMove(); } catch (InvalidOperationException) { }
-        finally { _dragging = false; }
+        finally { _dragging = false; _track = null; }
         var after = Rect();
         bool moved = Math.Abs(after.Left - before.Left) > 3 || Math.Abs(after.Top - before.Top) > 3;
         if (!moved) { _owner?.FollowTile(); return; }
@@ -533,40 +535,12 @@ internal sealed class WorkTile : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == Native.WM_MOVING && _dragging && (_owner ?? App.Floating) is { } f)
-        {
-            // 위젯 가장자리 가까이 오면 붙을 자리로 착 (놓으면 결합)
-            var r = Marshal.PtrToStructure<Native.RECT>(lParam);
-            if (f.DockSideNear(r, forBar: false) is { } side)
-            {
-                var (x, y) = f.DockPos(side, r.Width, r.Height, forBar: false);
-                int w = r.Width, h = r.Height;
-                r.Left = x; r.Top = y; r.Right = x + w; r.Bottom = y + h;
-                Marshal.StructureToPtr(r, lParam, false);
-                handled = true;
-                return (IntPtr)1;
-            }
-        }
-        if (msg == Native.WM_MOVING && Settings.Current.FloatSnap)
-        {
-            var r = Marshal.PtrToStructure<Native.RECT>(lParam);
-            var bar = Native.BarAt(Native.GetBars(), (r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
-            if (bar is not null)
-            {
-                var wa = Native.WorkArea(bar.Monitor);
-                int th = (int)(18 * bar.Scale), w = r.Width, h = r.Height, pad = (int)(6 * bar.Scale);
-                if (Math.Abs(r.Left + pad - wa.Left) < th) r.Left = wa.Left - pad;
-                else if (Math.Abs(r.Right - pad - wa.Right) < th) r.Left = wa.Right - w + pad;
-                if (Math.Abs(r.Top + pad - wa.Top) < th) r.Top = wa.Top - pad;
-                else if (Math.Abs(r.Bottom - pad - wa.Bottom) < th) r.Top = wa.Bottom - h + pad;
-                r.Right = r.Left + w;
-                r.Bottom = r.Top + h;
-                Marshal.StructureToPtr(r, lParam, false);
-                handled = true;
-                return (IntPtr)1;
-            }
-        }
-        return IntPtr.Zero;
+        if (msg != Native.WM_MOVING) return IntPtr.Zero;
+        // 끄는 중: 위젯(붙일 곳) 가장자리 가까이면 붙을 자리로 착, 아니면 화면 가장자리 자석. 마우스 기준이라 끈적이지 않음
+        var f = _dragging ? (_owner ?? App.Floating) : null;
+        MoveSnap.Apply(lParam, _track, r => f?.DockSideNear(r, forBar: false) is { } side ? f.DockPos(side, r.Width, r.Height, forBar: false) : null);
+        handled = true;
+        return (IntPtr)1;
     }
 
     private void Guard()

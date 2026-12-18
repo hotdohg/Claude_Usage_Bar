@@ -24,6 +24,7 @@ internal sealed class ButtonBar : Window
     private readonly DispatcherTimer _guard = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private IntPtr _hwnd;
     private bool _hiddenForFullscreen, _dragging;
+    private DragTrack? _track;
 
     /// <summary>위젯에 붙여 두기로 했고 붙일 위젯이 보이는지.</summary>
     private static bool WantsDock => Settings.Current.BarDock != "free" && App.Floating is not null;
@@ -237,8 +238,9 @@ internal sealed class ButtonBar : Window
 
         var before = Rect();
         _dragging = true;
+        _track = new DragTrack(_hwnd);
         try { DragMove(); } catch (InvalidOperationException) { }
-        finally { _dragging = false; }
+        finally { _dragging = false; _track = null; }
         var after = Rect();
         bool moved = Math.Abs(after.Left - before.Left) > 3 || Math.Abs(after.Top - before.Top) > 3;
         if (moved)
@@ -256,40 +258,12 @@ internal sealed class ButtonBar : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == Native.WM_MOVING && _dragging && App.Floating is { } f)
-        {
-            // 위젯(또는 붙은 근무 타일) 가장자리 가까이 오면 붙을 자리로 착
-            var pr = Marshal.PtrToStructure<Native.RECT>(lParam);
-            if (f.DockSideNear(pr, forBar: true) is { } side)
-            {
-                var (x, y) = f.DockPos(side, pr.Width, pr.Height, forBar: true);
-                int w = pr.Width, h = pr.Height;
-                pr.Left = x; pr.Top = y; pr.Right = x + w; pr.Bottom = y + h;
-                Marshal.StructureToPtr(pr, lParam, false);
-                handled = true;
-                return (IntPtr)1;
-            }
-        }
-        if (msg == Native.WM_MOVING && Settings.Current.FloatSnap)
-        {
-            var r = Marshal.PtrToStructure<Native.RECT>(lParam);
-            var bar = Native.BarAt(Native.GetBars(), (r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
-            if (bar is not null)
-            {
-                var wa = Native.WorkArea(bar.Monitor);
-                int th = (int)(18 * bar.Scale), w = r.Width, h = r.Height, pad = (int)(6 * bar.Scale);
-                if (Math.Abs(r.Left + pad - wa.Left) < th) r.Left = wa.Left - pad;
-                else if (Math.Abs(r.Right - pad - wa.Right) < th) r.Left = wa.Right - w + pad;
-                if (Math.Abs(r.Top + pad - wa.Top) < th) r.Top = wa.Top - pad;
-                else if (Math.Abs(r.Bottom - pad - wa.Bottom) < th) r.Top = wa.Bottom - h + pad;
-                r.Right = r.Left + w;
-                r.Bottom = r.Top + h;
-                Marshal.StructureToPtr(r, lParam, false);
-                handled = true;
-                return (IntPtr)1;
-            }
-        }
-        return IntPtr.Zero;
+        if (msg != Native.WM_MOVING) return IntPtr.Zero;
+        // 끄는 중: 위젯(붙일 곳) 가장자리 가까이면 붙을 자리로 착, 아니면 화면 가장자리 자석. 마우스 기준이라 끈적이지 않음
+        var f = _dragging ? App.Floating : null;
+        MoveSnap.Apply(lParam, _track, r => f?.DockSideNear(r, forBar: true) is { } side ? f.DockPos(side, r.Width, r.Height, forBar: true) : null);
+        handled = true;
+        return (IntPtr)1;
     }
 
     private void Guard()

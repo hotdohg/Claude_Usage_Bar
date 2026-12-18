@@ -25,6 +25,7 @@ internal sealed class FloatingWindow : Window
     private string _builtSize = "";
     private IntPtr _hwnd;
     private bool _hiddenForFullscreen, _applying;
+    private DragTrack? _track;
     private bool _dragging;   // 끄는 중: Windows 창 맞춤(화면 반쪽·최대화)이 크기를 못 바꾸게
     private WorkTile? _tile;
 
@@ -205,12 +206,14 @@ internal sealed class FloatingWindow : Window
         int join = (int)Math.Round(8 * PxPerDip(o));
         Native.RECT? t = forBar && _tile is { IsVisible: true } && _tile.Hwnd != IntPtr.Zero ? _tile.Rect() : null;
         string ts = Settings.Current.TileSide;
+        int cx = o.Left + (o.Width - w) / 2, cy = o.Top + (o.Height - h) / 2;
         switch (side)
         {
-            case "above": { int e = t is { } tr && ts == "above" ? tr.Top : o.Top; return (o.Left, e + join - h); }
-            case "left": { int e = t is { } tr && ts == "left" ? tr.Left : o.Left; return (e + join - w, o.Top); }
-            case "right": { int e = t is { } tr && ts == "right" ? tr.Right : o.Right; return (e - join, o.Top); }
-            default: { int e = t is { } tr && ts == "below" ? tr.Bottom : o.Bottom; return (o.Left, e - join); }
+            // 위·아래는 가로 가운데, 왼쪽·오른쪽은 세로 가운데 (비대칭 안 되게)
+            case "above": { int e = t is { } tr && ts == "above" ? tr.Top : o.Top; return (cx, e + join - h); }
+            case "left": { int e = t is { } tr && ts == "left" ? tr.Left : o.Left; return (e + join - w, cy); }
+            case "right": { int e = t is { } tr && ts == "right" ? tr.Right : o.Right; return (e - join, cy); }
+            default: { int e = t is { } tr && ts == "below" ? tr.Bottom : o.Bottom; return (cx, e - join); }
         }
     }
 
@@ -280,7 +283,8 @@ internal sealed class FloatingWindow : Window
     {
         var before = Rect();
         _dragging = true;
-        try { Native.BeginDrag(_hwnd); } finally { _dragging = false; }
+        _track = new DragTrack(_hwnd);
+        try { Native.BeginDrag(_hwnd); } finally { _dragging = false; _track = null; }
         var after = Rect();
         if (Math.Abs(after.Left - before.Left) > 3 || Math.Abs(after.Top - before.Top) > 3) SavePosition();
         if (Settings.Current.FloatLayer == "desktop") SendToBottom();
@@ -376,8 +380,9 @@ internal sealed class FloatingWindow : Window
         if (!Settings.Current.FloatLocked)
         {
             _dragging = true;
+            _track = new DragTrack(_hwnd);
             try { DragMove(); } catch (InvalidOperationException) { }
-            finally { _dragging = false; }
+            finally { _dragging = false; _track = null; }
             if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
         }
         var after = Rect();
@@ -404,9 +409,11 @@ internal sealed class FloatingWindow : Window
                 }
             }
         }
-        if (msg == Native.WM_MOVING && Settings.Current.FloatSnap)
+        if (msg == Native.WM_MOVING && (Settings.Current.FloatSnap || _track is not null))
         {
             var r = Marshal.PtrToStructure<Native.RECT>(lParam);
+            if (_track is not null) r = _track.Raw(r);   // 마우스 기준 (가장자리에 한 번 붙어도 끈적이지 않게)
+            if (!Settings.Current.FloatSnap) { Marshal.StructureToPtr(r, lParam, false); handled = true; return (IntPtr)1; }
             var bars = Native.GetBars();
             var bar = Native.BarAt(bars, (r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
             if (bar is not null)
@@ -427,6 +434,9 @@ internal sealed class FloatingWindow : Window
                 handled = true;
                 return (IntPtr)1;
             }
+            Marshal.StructureToPtr(r, lParam, false);
+            handled = true;
+            return (IntPtr)1;
         }
         return IntPtr.Zero;
     }
