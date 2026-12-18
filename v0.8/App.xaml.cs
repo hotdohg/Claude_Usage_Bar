@@ -1,0 +1,450 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace ClaudeUsageBar;
+
+public partial class App : Application
+{
+    private Mutex? _single;
+    private static DetailWindow? _detail;
+    private static DateTime _detailClosedAt;
+    private static SettingsWindow? _settings;
+    private static BriefingWindow? _briefing;
+    private static FloatingWindow? _float;
+    private static Tray? _tray;
+    private static Hotkeys? _hotkeys;
+    private static MemoWindow? _memo;
+    private static TodayAdjustWindow? _adjust;
+    private static WorkTile? _soloTile;   // 따로 띄운 근무 타일
+    private static ButtonBar? _buttonBar;  // 따로 뺀 버튼 막대
+
+    public static WidgetManager Widgets { get; } = new();
+
+    /// <summary>단축키/트레이로 모든 위젯을 잠깐 숨긴 상태 (저장 안 함).</summary>
+    public static bool WidgetsHidden { get; private set; }
+
+    /// <summary>등록 못 한 단축키 (설정 창에 표시).</summary>
+    public static IReadOnlyList<string> FailedHotkeys => _hotkeys?.Failed ?? new List<string>();
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        _single = new Mutex(true, @"Local\ClaudeUsageBar.Single", out bool first);
+        if (!first) { Shutdown(); return; }   // 이미 실행 중
+        base.OnStartup(e);
+        DispatcherUnhandledException += (_, ex) => { ex.Handled = true; };
+
+        var svc = UsageService.Instance;
+        svc.Updated += () =>
+        {
+            Widgets.Render();
+            _float?.RenderValues();
+            _tray?.Update();
+            _detail?.Refresh();
+            _briefing?.Rebuild();
+        };
+        svc.Notify += (title, body, kind) => Toast.Show(title, body, kind);
+        svc.BriefingDue += ShowBriefing;
+
+        Settings.Changed += () =>
+        {
+            Widgets.Sync();
+            Widgets.ApplySettings();
+            SyncFloating();
+            _float?.ApplySettings();
+            SyncSoloTile();
+            _soloTile?.ApplySettings();
+            SyncButtonBar();
+            _buttonBar?.ApplySettings();
+            _tray?.ApplySettings();
+            _hotkeys?.Register();
+            WorkService.Instance.ApplyRefresh();
+            _detail?.ApplyTheme();
+            _briefing?.Rebuild();
+            svc.Reschedule();
+        };
+        SystemEvents.DisplaySettingsChanged += (_, _) => Current.Dispatcher.BeginInvoke(() =>
+        {
+            Widgets.Sync();
+            _float?.RestorePosition();
+            _soloTile?.RestorePosition();
+            _buttonBar?.RestorePosition();
+        });
+        SystemEvents.UserPreferenceChanged += (_, ev) =>
+        {
+            if (ev.Category == UserPreferenceCategory.General && Settings.Current.ThemeMode == "auto")
+                Current.Dispatcher.BeginInvoke(() =>
+                {
+                    Widgets.ApplySettings();
+                    _float?.ApplySettings();
+                    _soloTile?.ApplySettings();
+                    _buttonBar?.ApplySettings();
+                    _tray?.Update();
+                    _detail?.ApplyTheme();
+                });
+        };
+        SystemEvents.PowerModeChanged += (_, ev) =>
+        {
+            if (ev.Mode == PowerModes.Resume) Current.Dispatcher.BeginInvoke(() => _ = svc.RefreshAsync());
+        };
+
+        var work = WorkService.Instance;
+        void RenderWork()
+        {
+            Widgets.Render();
+            _float?.RenderWork();
+            _soloTile?.RenderValues();
+        }
+        work.Changed += () => { RenderWork(); _tray?.Update(); };
+        TimerService.Instance.Changed += RenderWork;     // 타이머는 1초마다
+        TodoStore.Instance.Changed += RenderWork;
+
+        _tray = new Tray();
+        _hotkeys = new Hotkeys();
+        _hotkeys.Register();
+        Widgets.Sync();
+        SyncFloating();
+        SyncSoloTile();
+        SyncButtonBar();
+        svc.Start();
+        work.Start();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        WorkService.Instance.Stop();
+        _tray?.Dispose();
+        _hotkeys?.Dispose();
+        _single?.Dispose();
+        base.OnExit(e);
+    }
+
+    // ───────── 떠 있는 위젯 ─────────
+
+    private static void SyncFloating()
+    {
+        bool want = Settings.Current.FloatEnabled && !WidgetsHidden;
+        if (want && _float is null)
+        {
+            _float = new FloatingWindow();
+            _float.Show();
+        }
+        else if (!want && _float is not null)
+        {
+            _float.Close();
+            _float = null;
+        }
+    }
+
+    public static void ToggleWidgetsHidden()
+    {
+        WidgetsHidden = !WidgetsHidden;
+        Widgets.Sync();
+        SyncFloating();
+        SyncSoloTile();
+        SyncButtonBar();
+        _detail?.Hide();
+        if (WidgetsHidden && !Settings.Current.TrayIcon)
+            Toast.Show("위젯 숨김", $"{Settings.Current.HotkeyToggle}를 다시 누르면 보여요.", "info");
+    }
+
+    /// <summary>떠 있는 위젯 클릭 통과 켜기/끄기 (클릭 통과 중엔 위젯을 눌러 끌 수 없어서 단축키·트레이로).</summary>
+    public static void ToggleClickThrough()
+    {
+        var s = Settings.Current;
+        s.FloatClickThrough = !s.FloatClickThrough;
+        if (s.FloatClickThrough && !s.FloatEnabled) s.FloatEnabled = true;
+        s.Save();
+        Toast.Show(s.FloatClickThrough ? "클릭 통과 켜짐" : "클릭 통과 꺼짐",
+            s.FloatClickThrough
+                ? $"떠 있는 위젯을 마우스가 지나쳐요. 끄려면 {s.HotkeyClickThrough} 또는 트레이 메뉴."
+                : "떠 있는 위젯을 다시 누르고 옮길 수 있어요.", "info");
+    }
+
+    // ───────── 근무 타일 ─────────
+
+    private static void SyncSoloTile()
+    {
+        bool want = Settings.Current.TileMode == "standalone" && !WidgetsHidden;
+        if (want && _soloTile is null)
+        {
+            _soloTile = new WorkTile(null);
+            _soloTile.Show();
+        }
+        else if (!want && _soloTile is not null)
+        {
+            _soloTile.Close();
+            _soloTile = null;
+        }
+    }
+
+    // ───────── 버튼 막대 ─────────
+
+    private static void SyncButtonBar()
+    {
+        bool want = ButtonBar.Wanted() && !WidgetsHidden;
+        if (want && _buttonBar is null)
+        {
+            _buttonBar = new ButtonBar();
+            _buttonBar.Show();
+        }
+        else if (!want && _buttonBar is not null)
+        {
+            _buttonBar.Close();
+            _buttonBar = null;
+        }
+    }
+
+    public static void ResetBarPosition() => _buttonBar?.ResetPosition();
+
+        /// <summary>버튼·빠른 실행을 타일 안에 둘지(tile) 버튼 막대로 뺄지(separate).</summary>
+    public static void SetButtonsMode(string mode, bool launchToo)
+    {
+        var s = Settings.Current;
+        s.ButtonsMode = mode;
+        if (launchToo) s.LaunchMode = mode;
+        s.Save();
+        if (mode == "separate" && !ButtonBar.Wanted())
+            Toast.Show("버튼 막대", "보일 버튼이 없어요. 설정 → 근무 타일 → 버튼에서 켜 주세요.", "info");
+    }
+
+    /// <summary>근무 타일 모드 바꾸기: attached(위젯에 붙이기) / standalone(따로) / off.</summary>
+    public static void SetTileMode(string mode)
+    {
+        var s = Settings.Current;
+        s.TileMode = mode;
+        if (mode == "attached" && !s.FloatEnabled) s.FloatEnabled = true;   // 붙일 위젯이 있어야 보임
+        s.Save();
+    }
+
+    /// <summary>타일의 × 버튼.</summary>
+    public static void CloseTile()
+    {
+        SetTileMode("off");
+        Toast.Show("근무 타일 닫음", "트레이 아이콘 메뉴 → 근무 타일, 또는 설정 → 근무 타일에서 다시 켤 수 있어요.", "info");
+    }
+
+    // ───────── 모니터 끄기 · 메모 · 오늘 조정 ─────────
+
+    /// <summary>모든 모니터 끄기. 버튼을 뗄 때 마우스 움직임으로 바로 켜지지 않게 잠깐 기다림.</summary>
+    public static void MonitorsOff()
+    {
+        _detail?.Hide();
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        t.Tick += (_, _) => { t.Stop(); Native.MonitorsOff(); };
+        t.Start();
+    }
+
+    /// <summary>PC 잠그고 모니터 끄기 (자리 비울 때).</summary>
+    public static void LockAndMonitorsOff()
+    {
+        _detail?.Hide();
+        Native.LockWorkStation();
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        t.Tick += (_, _) => { t.Stop(); Native.MonitorsOff(); };
+        t.Start();
+    }
+
+    public static void ShowMemo() => ShowMemo("memo");
+    public static void ShowTodo() => ShowMemo("todo");
+
+    public static void ShowMemo(string tab)
+    {
+        var s = Settings.Current;
+        if (!s.FeatMemo && !s.FeatTodo) return;
+        if (_memo is null)
+        {
+            s.MemoTab = tab;
+            _memo = new MemoWindow();
+            _memo.Closed += (_, _) => _memo = null;
+            _memo.Show();
+        }
+        else _memo.SelectTab(tab);
+        if (_memo.WindowState == WindowState.Minimized) _memo.WindowState = WindowState.Normal;
+        _memo.Activate();
+    }
+
+    private static TimerWindow? _timer;
+
+    public static void ShowTimer()
+    {
+        if (_timer is null)
+        {
+            _timer = new TimerWindow();
+            _timer.Closed += (_, _) => _timer = null;
+            _timer.Show();
+        }
+        if (_timer.WindowState == WindowState.Minimized) _timer.WindowState = WindowState.Normal;
+        _timer.Activate();
+    }
+
+    public static void ShowTodayAdjust()
+    {
+        if (_adjust is null)
+        {
+            _adjust = new TodayAdjustWindow();
+            _adjust.Closed += (_, _) => _adjust = null;
+            _adjust.Show();
+        }
+        _adjust.Activate();
+    }
+
+    // ───────── Claude 열기 ─────────
+
+    /// <summary>Claude 데스크톱 앱을 열고, 없으면 claude.ai를 브라우저로.</summary>
+    public static void OpenClaude()
+    {
+        bool Start(string target)
+        {
+            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); return true; }
+            catch { return false; }
+        }
+
+        if (Settings.Current.ClaudeOpenTarget == "app")
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            foreach (var exe in new[]
+                     {
+                         Path.Combine(local, "AnthropicClaude", "claude.exe"),
+                         Path.Combine(local, "Programs", "Claude", "Claude.exe"),
+                     })
+                if (File.Exists(exe) && Start(exe)) return;
+
+            // 앱이 등록한 claude:// 주소가 있으면 그걸로 (스토어 설치 등)
+            using var proto = Registry.ClassesRoot.OpenSubKey("claude");
+            if (proto is not null && Start("claude://")) return;
+        }
+        Start("https://claude.ai/new");
+    }
+
+    // ───────── 공용 창 ─────────
+
+    /// <summary>상세 차트를 anchor(물리 px) 근처에 열고 닫기.</summary>
+    internal static void ToggleDetail(Bar? bar, Native.RECT anchor)
+    {
+        if (_detail is { IsVisible: true }) { _detail.Hide(); return; }
+        if ((DateTime.Now - _detailClosedAt).TotalMilliseconds < 300) return;   // 방금 포커스 잃고 닫힘
+        if (bar is null) return;
+        if (_detail is null)
+        {
+            _detail = new DetailWindow();
+            _detail.Deactivated += (_, _) =>
+            {
+                if (_detail.IsVisible) { _detail.Hide(); _detailClosedAt = DateTime.Now; }
+            };
+        }
+        _detail.ShowNear(bar, anchor);
+    }
+
+    /// <summary>트레이 클릭·단축키: 마우스 커서 근처에 상세 차트.</summary>
+    public static void ShowDetailAtCursor()
+    {
+        if (_detail is { IsVisible: true }) { _detail.Hide(); return; }
+        if (!Native.GetCursorPos(out var p)) return;
+        var bar = Native.BarAt(Native.GetBars(), p.X, p.Y);
+        _detailClosedAt = DateTime.MinValue;
+        ToggleDetail(bar, new Native.RECT { Left = p.X - 1, Right = p.X + 1, Top = p.Y - 4, Bottom = p.Y + 4 });
+    }
+
+    /// <summary>알림 팝업을 붙일 위치: 작업표시줄 위젯 → 떠 있는 위젯 → 없으면 null(화면 오른쪽 아래).</summary>
+    internal static (Bar bar, Native.RECT rect)? PopupAnchor()
+    {
+        var w = Widgets.All.FirstOrDefault();
+        if (w?.CurrentBar is { } b) return (b, w.Placed);
+        if (_float is { IsVisible: true } f && f.CurrentBar() is { } fb) return (fb, f.Rect());
+        return null;
+    }
+
+    public static void ShowSettings() => ShowSettings(null);
+
+    public static void ShowSettings(string? page)
+    {
+        if (_settings is null)
+        {
+            _settings = new SettingsWindow(page);
+            _settings.Closed += (_, _) => _settings = null;
+            _settings.Show();
+        }
+        else if (page is not null) _settings.SelectPage(page);
+        _settings.Activate();
+    }
+
+    public static void ShowBriefing()
+    {
+        if (_briefing is null)
+        {
+            _briefing = new BriefingWindow();
+            _briefing.Closed += (_, _) => _briefing = null;
+            _briefing.Show();
+        }
+        _briefing.Rebuild();
+        _briefing.Activate();
+    }
+}
+
+/// <summary>설정의 "표시할 모니터" 목록에 맞춰 모니터마다 작업표시줄 위젯을 하나씩 띄우고 정리.</summary>
+public sealed class WidgetManager
+{
+    private readonly Dictionary<string, TaskbarWindow> _windows = new();
+
+    public bool Has(string device) => _windows.ContainsKey(device);
+    public IEnumerable<TaskbarWindow> All => _windows.Values;
+
+    /// <summary>표시할 모니터 목록(연결된 것만). 비었으면 주 모니터.</summary>
+    private static List<string> Wanted()
+    {
+        var bars = Native.GetBars();
+        var wanted = Settings.Current.Displays.Where(d => bars.Any(b => b.Device == d)).Distinct().ToList();
+        if (wanted.Count == 0)
+        {
+            var primary = bars.FirstOrDefault(b => b.IsPrimary) ?? bars.FirstOrDefault();
+            if (primary is not null) wanted.Add(primary.Device);
+        }
+        return wanted;
+    }
+
+    public void Sync()
+    {
+        var wanted = Settings.Current.TaskbarEnabled && !App.WidgetsHidden ? Wanted() : new List<string>();
+        foreach (var dev in _windows.Keys.Where(k => !wanted.Contains(k)).ToList())
+        {
+            _windows[dev].Close();
+            _windows.Remove(dev);
+        }
+        foreach (var dev in wanted.Where(d => !_windows.ContainsKey(d)))
+        {
+            var w = new TaskbarWindow(dev);
+            _windows[dev] = w;
+            w.Show();
+        }
+        foreach (var w in _windows.Values) w.Reposition();
+    }
+
+    /// <summary>메뉴/설정에서 모니터 켜고 끄기. 마지막 하나는 끌 수 없음.</summary>
+    public void SetShown(string device, bool on)
+    {
+        var s = Settings.Current;
+        var list = Wanted();
+        if (on && !list.Contains(device)) list.Add(device);
+        if (!on && list.Count > 1) list.Remove(device);
+        s.Displays = list;
+        s.Save();
+    }
+
+    /// <summary>위젯을 다른 모니터로 끌어 옮겼을 때.</summary>
+    public void Rename(TaskbarWindow w, string from, string to)
+    {
+        _windows.Remove(from);
+        _windows[to] = w;
+        var s = Settings.Current;
+        var list = Wanted();
+        int i = list.IndexOf(from);
+        if (i >= 0) list[i] = to; else list.Add(to);
+        s.Displays = list.Distinct().ToList();
+        s.Save(notify: false);
+    }
+
+    public void Render() { foreach (var w in _windows.Values) w.RenderValues(); }
+    public void ApplySettings() { foreach (var w in _windows.Values) w.ApplySettings(); }
+}
