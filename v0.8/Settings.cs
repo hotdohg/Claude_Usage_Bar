@@ -96,6 +96,9 @@ public sealed class Settings
     public string TileSide { get; set; } = "above";        // above | below | left | right (붙일 때, v0.8부터 기본 위)
     public string TileSize { get; set; } = "medium";       // small | medium | large
     public bool TileCollapsed { get; set; } = false;       // 접기: 퇴근까지 한 줄만
+    public int TileLeaveSize { get; set; } = 22;           // 펼쳤을 때 "퇴근까지" 남은 시간 글자 크기 (v0.8.2)
+    public string TileFoldStyle { get; set; } = "line";    // 접었을 때: line("퇴근까지 1H19M" 한 줄) | time(남은 시간만)
+    public int TileFoldSize { get; set; } = 13;            // 접었을 때 글자 크기
     public bool TileShowLeave { get; set; } = true;
     public bool TileShowBreak { get; set; } = true;
     public bool TileShowProgress { get; set; } = true;
@@ -216,6 +219,9 @@ public sealed class Settings
         if (DurationStyle is not ("HM" or "hm" or "ko" or "colon")) DurationStyle = "HM";
         if (HourRound is not ("floor" or "round" or "ceil" or "decimal")) HourRound = "floor";
         FontName ??= "";
+        TileLeaveSize = Math.Clamp(TileLeaveSize, 10, 72);
+        TileFoldSize = Math.Clamp(TileFoldSize, 10, 72);
+        if (TileFoldStyle is not ("line" or "time")) TileFoldStyle = "line";
         // v0.8.1: 화면 가장자리로 끌 때 창 맞춤으로 커진 채 저장된 크기 되돌리기
         if (FloatWidth > 900 || FloatHeight > 800) FloatWidth = FloatHeight = null;
         FontScale = Math.Clamp(FontScale, 80, 150);

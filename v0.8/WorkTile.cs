@@ -22,6 +22,7 @@ internal sealed class WorkTile : Window
     private readonly TextBlock _leaveLabel = new();
     private readonly TextBlock _leaveValue = new() { FontWeight = FontWeights.SemiBold };
     private readonly TextBlock _inline = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };   // 접었을 때 한 줄
+    private readonly Viewbox _inlineBox = new() { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _tag = new() { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _break = new() { Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _core = new() { Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -83,13 +84,15 @@ internal sealed class WorkTile : Window
         valueRow.Children.Add(_leaveValue);
         valueRow.Children.Add(_tag);
         _headFull.Children.Add(_leaveLabel);
-        _headFull.Children.Add(valueRow);
+        // 글자를 크게 해도 타일 폭을 넘으면 잘리지 않고 줄어들게
+        _headFull.Children.Add(new Viewbox { Child = valueRow, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left });
         var head = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(corner, Dock.Right);
         head.Children.Add(corner);
         var headSwap = new Grid();
         headSwap.Children.Add(_headFull);
-        headSwap.Children.Add(_inline);
+        _inlineBox.Child = _inline;
+        headSwap.Children.Add(_inlineBox);
         head.Children.Add(headSwap);
 
         foreach (var (key, text, tip, act) in ButtonDefs) Btn(key, text, tip, act);
@@ -244,8 +247,8 @@ internal sealed class WorkTile : Window
         if (Standalone) Topmost = s.FloatLayer == "top";
 
         _leaveLabel.FontSize = 11 * f;
-        _leaveValue.FontSize = 22 * f;
-        _inline.FontSize = 13 * f;
+        _leaveValue.FontSize = s.TileLeaveSize * f;
+        _inline.FontSize = s.TileFoldSize * f;
         _tag.FontSize = 10 * f;
         foreach (var tb in new[] { _break, _core, _week, _todoHead }) tb.FontSize = 11 * f;
         _timerText.FontSize = 13 * f;
@@ -268,7 +271,7 @@ internal sealed class WorkTile : Window
 
         _full.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         _headFull.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        _inline.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        _inlineBox.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
         _headFull.Margin = new Thickness(0);
         // 버튼: 타일 설정 + 기능이 켜져 있을 때만. 버튼 막대로 뺐으면 타일엔 없음
         bool inTile = s.ButtonsMode != "separate";
@@ -321,7 +324,9 @@ internal sealed class WorkTile : Window
         _leaveValue.Foreground = over ? _t.Warning : _t.TextPrimary;
         _tag.Text = sc.Label ?? "";
         if (s.FeatWork)
-            _inline.Text = sc.Workday ? (over ? $"퇴근 +{WorkService.Dur(now - sc.Leave)}" : $"퇴근까지 {WorkService.Dur(sc.Leave - now)}") : $"{label} 휴무";
+            _inline.Text = s.TileFoldStyle == "time"
+                ? (sc.Workday ? (over ? $"+{WorkService.Dur(now - sc.Leave)}" : WorkService.Dur(sc.Leave - now)) : "휴무")   // 남은 시간만
+                : sc.Workday ? (over ? $"퇴근 +{WorkService.Dur(now - sc.Leave)}" : $"퇴근까지 {WorkService.Dur(sc.Leave - now)}") : $"{label} 휴무";
         _inline.Foreground = over ? _t.Warning : _t.TextPrimary;
 
         // 다음 휴게
@@ -357,7 +362,8 @@ internal sealed class WorkTile : Window
         _week.Visibility = _weekTrack.Visibility = s.FeatWork && s.TileShowWeek ? Visibility.Visible : Visibility.Collapsed;
         Bars();
 
-        ToolTip = (Standalone ? "드래그: 이동" : "드래그: 위젯째 이동") + " · ▾ 접기 · × 닫기 · 우클릭: 메뉴";
+        ToolTip = (s.TileCollapsed && s.TileFoldStyle == "time" && s.FeatWork && sc.Workday ? $"{label} {value} ({sc.Leave:HH:mm} 퇴근)\n" : "")
+                  + (Standalone ? "드래그: 이동" : "드래그: 위젯째 이동") + " · ▾ 접기 · × 닫기 · 우클릭: 메뉴";
     }
 
     /// <summary>타이머·할 일 줄 (1초마다 불려도 가볍게), 접힌 한 줄도 여기서 정함.</summary>

@@ -198,6 +198,9 @@ internal static class WidgetMenu
         ("floor", "버림 — 1시간 50분 → 1H"), ("round", "반올림 — 1시간 30분 → 2H"), ("ceil", "올림 — 1시간 1분 → 2H"), ("decimal", "소수 — 1시간 19분 → 1.3H"),
     };
 
+    internal static readonly (int, string)[] SizeOptions =
+        { (13, "작게 (13)"), (16, "조금 작게 (16)"), (22, "보통 (22)"), (28, "크게 (28)"), (36, "더 크게 (36)"), (48, "아주 크게 (48)") };
+
     /// <summary>버튼 막대 우클릭 메뉴.</summary>
     public static ContextMenu BuildForBar(ButtonBar bar)
     {
@@ -225,6 +228,10 @@ internal static class WidgetMenu
     {
         var b = new Builder();
         b.Check("접기 (퇴근까지 한 줄만)", () => S.TileCollapsed, v => Save(s => s.TileCollapsed = v));
+        b.Choice("접었을 때", new[] { ("line", "퇴근까지 1H19M (한 줄)"), ("time", "남은 시간만 (1H19M)") },
+            () => S.TileFoldStyle, v => Save(s => s.TileFoldStyle = v));
+        b.Choice("접었을 때 글자 크기", SizeOptions, () => S.TileFoldSize, v => Save(s => s.TileFoldSize = v));
+        b.Choice("퇴근까지 글자 크기 (펼쳤을 때)", SizeOptions, () => S.TileLeaveSize, v => Save(s => s.TileLeaveSize = v));
         b.Choice("크기", new[] { ("small", "작게"), ("medium", "보통"), ("large", "크게") },
             () => S.TileSize, v => Save(s => s.TileSize = v));
         b.Choice("위치", new[] { ("attached", "떠 있는 위젯에 붙이기"), ("standalone", "따로 띄우기 (혼자 이동)") },

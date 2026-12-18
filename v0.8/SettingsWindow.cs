@@ -464,6 +464,12 @@ internal sealed class SettingsWindow : Window
         p.Children.Add(Combo("크기", new[] { ("small", "작게"), ("medium", "보통"), ("large", "크게") },
             () => S.TileSize, v => S.TileSize = v));
         p.Children.Add(Check("접기 (퇴근까지 한 줄만 — 타일의 ▾ 버튼과 같음)", () => S.TileCollapsed, v => S.TileCollapsed = v));
+        p.Children.Add(Header("퇴근까지 글자", "남은 시간 숫자 크기. 타일 크기·글자 크기(%)가 같이 곱해지고, 타일 폭보다 길면 알아서 줄어들어요."));
+        p.Children.Add(Slider("펼쳤을 때", 10, 72, 1, () => S.TileLeaveSize, v => S.TileLeaveSize = (int)v, v => $"{v:0}"));
+        p.Children.Add(Combo("접었을 때", new[] { ("line", "한 줄 — 퇴근까지 1H19M"), ("time", "남은 시간만 — 1H19M") },
+            () => S.TileFoldStyle, v => S.TileFoldStyle = v));
+        p.Children.Add(Slider("접었을 때 크기", 10, 72, 1, () => S.TileFoldSize, v => S.TileFoldSize = (int)v, v => $"{v:0}"));
+        p.Children.Add(Note("예: 접었을 때 \"남은 시간만\" + 크기 36 → 접으면 큰 숫자 하나만 보여요. 퇴근 시간이 지나면 +12M처럼 주황색, 쉬는 날은 \"휴무\"."));
         p.Children.Add(Note("타일 오른쪽 위 ▾ 접기 · × 닫기. 닫은 뒤엔 트레이 메뉴 → 근무 타일에서 다시 켤 수 있어요. " +
                             "투명도·항상 위/바탕화면·위치 고정·클릭 통과·자석은 \"떠 있는 위젯\" 탭 설정을 같이 따라요."));
 
