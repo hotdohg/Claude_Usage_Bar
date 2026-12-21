@@ -1,0 +1,73 @@
+<UserControl x:Class="ClaudeUsageBar.UsageBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ClaudeUsageBar"
+             UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+             FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="11">
+    <UserControl.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="Plate" CornerRadius="6" Margin="2,4">
+        <Border x:Name="HoverBg" CornerRadius="6" Padding="6,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ColChart" Width="44"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="ColWork" Width="0"/>
+                </Grid.ColumnDefinitions>
+
+                <local:Sparkline x:Name="Spark" Margin="0,6,8,6"/>
+
+                <Grid x:Name="UsageGrid" Grid.Column="1" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="17"/>
+                        <RowDefinition x:Name="RowWeekly" Height="17"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="18"/>
+                        <ColumnDefinition x:Name="ColBar" Width="40"/>
+                        <ColumnDefinition x:Name="ColPct" Width="34"/>
+                        <ColumnDefinition x:Name="ColWarn" Width="12"/>
+                        <ColumnDefinition x:Name="ColReset" Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="LblSession" Text="5h"/>
+                    <Border x:Name="TrackSession" Grid.Column="1" Height="4" CornerRadius="2" VerticalAlignment="Center">
+                        <Border x:Name="BarSession" HorizontalAlignment="Left" CornerRadius="2" Width="0"/>
+                    </Border>
+                    <TextBlock x:Name="PctSession" Grid.Column="2" Text="--" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="WarnSession" Grid.Column="3" Text="&#x26A0;" FontSize="10" HorizontalAlignment="Center" Visibility="Hidden"/>
+                    <TextBlock x:Name="ResetSession" Grid.Column="4" Margin="2,0,0,0" TextTrimming="None"/>
+
+                    <TextBlock x:Name="LblWeekly" Grid.Row="1" Text="7d"/>
+                    <Border x:Name="TrackWeekly" Grid.Row="1" Grid.Column="1" Height="4" CornerRadius="2" VerticalAlignment="Center">
+                        <Border x:Name="BarWeekly" HorizontalAlignment="Left" CornerRadius="2" Width="0"/>
+                    </Border>
+                    <TextBlock x:Name="PctWeekly" Grid.Row="1" Grid.Column="2" Text="--" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="WarnWeekly" Grid.Row="1" Grid.Column="3" Text="&#x26A0;" FontSize="10" HorizontalAlignment="Center" Visibility="Hidden"/>
+                    <TextBlock x:Name="ResetWeekly" Grid.Row="1" Grid.Column="4" Margin="2,0,0,0" TextTrimming="None"/>
+                </Grid>
+
+                <!-- Claude 장애 표시 (상태 정상이면 숨김) -->
+                <!-- 퇴근·점심 (작업표시줄 위젯만, 최대 2줄) -->
+                <Grid x:Name="WorkPanel" Grid.Column="2" Visibility="Collapsed" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="9"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="WorkSep" Width="1" Margin="0,9,8,9" HorizontalAlignment="Left"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="WorkLine1" Height="17" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="WorkLine2" Height="17" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="StatusMark" Text="&#x26A0;" FontSize="9" HorizontalAlignment="Left"
+                           VerticalAlignment="Top" Margin="-4,2,0,0" Visibility="Collapsed"/>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

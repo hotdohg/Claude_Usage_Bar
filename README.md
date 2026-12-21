@@ -16,7 +16,8 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 
 | 버전 | 받기 | 내용 |
 |---|---|---|
-| **1.2.0 (최신)** | [⬇ ClaudeUsageBar-v1.2.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.0.zip) | 떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 |
+| **1.2.1 (최신)** | [⬇ ClaudeUsageBar-v1.2.1.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.1.zip) | 위젯끼리 붙을 때 모서리끼리 맞춤 (가운데 X) |
+| 1.2.0 | [⬇ ClaudeUsageBar-v1.2.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.0.zip) | 떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 |
 | 1.1.0 | [⬇ ClaudeUsageBar-v1.1.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.1.0.zip) | 퇴근 알림·할 일 마감/반복·빠른 실행 끌어다 놓기·단축키·알림 센터·팀 배포(팀설정.json, 설치하기), 1.0.0 업데이트 버그 수정 |
 | 1.0.0 | [⬇ ClaudeUsageBar-v1.0.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.0.0.zip) | 업데이트 확인(이제부터 위젯이 새 버전을 알려 줌)·설정 내보내기/가져오기·자리 비움 감지·알림 쌓기·공휴일 2035년까지, 네트워크 폴더 멈춤 등 버그 수정 |
 | v0.9.3 | [⬇ ClaudeUsageBar-v0.9.zip](../../raw/main/downloads/ClaudeUsageBar-v0.9.zip) | 설정 날아가던 문제 수정(옛 버전 자동 실행·백업 복구·안전 저장) · 붙은 버튼 막대를 위젯 폭에 맞춰 똑같이 나눔 · 안 떨어지던 문제·비대칭 수정 · 결합/분해 — 근무 타일·버튼 막대를 위젯에 끌어다 붙이고 끌어내서 떼기 |
@@ -29,7 +30,7 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 | v0.2 | [⬇ ClaudeUsageBar-v0.2.zip](../../raw/main/downloads/ClaudeUsageBar-v0.2.zip) | 모니터 간 이동, Claude 데스크톱 앱 사용자용 claude.ai 로그인 |
 | v0.1 | [⬇ ClaudeUsageBar-v0.1.zip](../../raw/main/downloads/ClaudeUsageBar-v0.1.zip) | 첫 버전 — Claude Code 로그인 필요, 미니 차트, 상세 차트 |
 
-zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **1.2.0**을 받으세요. 처음 켜면 설치를 권하고, 그다음부터는 위젯이 새 버전을 알려 주고 알아서 바꿔 끼워요.
+zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **1.2.1**을 받으세요. 처음 켜면 설치를 권하고, 그다음부터는 위젯이 새 버전을 알려 주고 알아서 바꿔 끼워요.
 
 ## 실행 방법
 
@@ -77,6 +78,7 @@ zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있�
 | [`v1.0.0/`](v1.0.0) | 안정성·정확도 개선, 업데이트 확인, 설정 내보내기·가져오기 |
 | [`v1.1.0/`](v1.1.0) | 퇴근 알림, 할 일 마감·반복, 끌어다 놓기, 단축키, 알림 센터, 팀 배포·설치 |
 | [`v1.2.0/`](v1.2.0) | 떠 있는 위젯 각각 켜고 끄기, 아무것끼리나 결합 |
+| [`v1.2.1/`](v1.2.1) | 붙을 때 모서리끼리 맞춤 |
 
 각 폴더가 독립된 프로젝트입니다. 직접 빌드: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 설치 → 버전 폴더의 `build.bat` 실행 → `publish\ClaudeUsageBar.exe`
 
