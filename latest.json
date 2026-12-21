@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "zip": "downloads/ClaudeUsageBar-v1.0.zip",
-  "sha256": "1409651CAA3D79657EA7DD05EA10D67A43A8263296B5D41B3CD17A5BA012C2AA",
-  "notes": "네트워크 폴더 멈춤 수정, 자리 비움 감지, 알림 쌓기, 공휴일 2035년까지, 업데이트 확인, 설정 내보내기·가져오기"
+  "version": "1.1.0",
+  "zip": "downloads/ClaudeUsageBar-v1.1.zip",
+  "sha256": "18C548C7299D3F01B39F725D737F31DE8E9386F05E9837191FFD70FDF6030746",
+  "notes": "퇴근 알림, 할 일 마감·반복, 빠른 실행 끌어다 놓기, 단축키 추가, 알림 센터, 팀 배포(팀설정.json·설치하기), v1.0 업데이트 [예] 무반응 수정"
 }
