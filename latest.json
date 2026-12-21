@@ -1,6 +1,6 @@
 {
-  "version": "1.2.2",
-  "zip": "downloads/ClaudeUsageBar-v1.2.2.zip",
-  "sha256": "B651CB0E015B11BFE5D091E2851B9A94EE048E1EABAACB95325CB0DF6333FAE2",
-  "notes": "버튼 막대를 낮은 위젯 옆에 붙이면 버튼이 찌그러지던 문제 수정"
+  "version": "1.2.3",
+  "zip": "downloads/ClaudeUsageBar-v1.2.3.zip",
+  "sha256": "208EA18EB68D943979A372EC7549762477DBF6318B456E45BA0738A6253BB8D6",
+  "notes": "붙을 때 모서리·가운데 중 가까운 곳에 맞춤, 버튼 막대 찌그러짐 수정"
 }

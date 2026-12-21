@@ -16,7 +16,8 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 
 | 버전 | 받기 | 내용 |
 |---|---|---|
-| **1.2.2 (최신)** | [⬇ ClaudeUsageBar-v1.2.2.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.2.zip) | 버튼 막대를 낮은 위젯 옆에 붙이면 찌그러지던 문제 수정 |
+| **1.2.3 (최신)** | [⬇ ClaudeUsageBar-v1.2.3.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.3.zip) | 붙을 때 가운데 맞춤도 가능 (모서리·가운데 중 가까운 곳) |
+| 1.2.2 | [⬇ ClaudeUsageBar-v1.2.2.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.2.zip) | 버튼 막대를 낮은 위젯 옆에 붙이면 찌그러지던 문제 수정 |
 | 1.2.1 | [⬇ ClaudeUsageBar-v1.2.1.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.1.zip) | 위젯끼리 붙을 때 모서리끼리 맞춤 (가운데 X) |
 | 1.2.0 | [⬇ ClaudeUsageBar-v1.2.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.0.zip) | 떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 |
 | 1.1.0 | [⬇ ClaudeUsageBar-v1.1.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.1.0.zip) | 퇴근 알림·할 일 마감/반복·빠른 실행 끌어다 놓기·단축키·알림 센터·팀 배포(팀설정.json, 설치하기), 1.0.0 업데이트 버그 수정 |
@@ -31,7 +32,7 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 | v0.2 | [⬇ ClaudeUsageBar-v0.2.zip](../../raw/main/downloads/ClaudeUsageBar-v0.2.zip) | 모니터 간 이동, Claude 데스크톱 앱 사용자용 claude.ai 로그인 |
 | v0.1 | [⬇ ClaudeUsageBar-v0.1.zip](../../raw/main/downloads/ClaudeUsageBar-v0.1.zip) | 첫 버전 — Claude Code 로그인 필요, 미니 차트, 상세 차트 |
 
-zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **1.2.2**을 받으세요. 처음 켜면 설치를 권하고, 그다음부터는 위젯이 새 버전을 알려 주고 알아서 바꿔 끼워요.
+zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있습니다. 처음이면 **1.2.3**을 받으세요. 처음 켜면 설치를 권하고, 그다음부터는 위젯이 새 버전을 알려 주고 알아서 바꿔 끼워요.
 
 ## 실행 방법
 
@@ -81,6 +82,7 @@ zip 안에 `ClaudeUsageBar.exe`, `실행방법.txt`, `README.md`가 들어 있�
 | [`v1.2.0/`](v1.2.0) | 떠 있는 위젯 각각 켜고 끄기, 아무것끼리나 결합 |
 | [`v1.2.1/`](v1.2.1) | 붙을 때 모서리끼리 맞춤 |
 | [`v1.2.2/`](v1.2.2) | 버튼 막대 찌그러짐 수정 |
+| [`v1.2.3/`](v1.2.3) | 가운데에도 붙기 |
 
 각 폴더가 독립된 프로젝트입니다. 직접 빌드: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 설치 → 버전 폴더의 `build.bat` 실행 → `publish\ClaudeUsageBar.exe`
 
