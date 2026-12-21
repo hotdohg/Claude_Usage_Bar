@@ -16,9 +16,9 @@ Windows 작업표시줄 위나 바탕화면에 Claude 사용량(5시간 세션 /
 
 | 버전 | 받기 | 내용 |
 |---|---|---|
-| **1.2.0 (최신)** | [⬇ ClaudeUsageBar-1.2.0.zip](../../raw/main/downloads/ClaudeUsageBar-1.2.0.zip) | 떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 |
-| 1.1.0 | [⬇ ClaudeUsageBar-1.1.0.zip](../../raw/main/downloads/ClaudeUsageBar-1.1.0.zip) | 퇴근 알림·할 일 마감/반복·빠른 실행 끌어다 놓기·단축키·알림 센터·팀 배포(팀설정.json, 설치하기), 1.0.0 업데이트 버그 수정 |
-| 1.0.0 | [⬇ ClaudeUsageBar-1.0.0.zip](../../raw/main/downloads/ClaudeUsageBar-1.0.0.zip) | 업데이트 확인(이제부터 위젯이 새 버전을 알려 줌)·설정 내보내기/가져오기·자리 비움 감지·알림 쌓기·공휴일 2035년까지, 네트워크 폴더 멈춤 등 버그 수정 |
+| **1.2.0 (최신)** | [⬇ ClaudeUsageBar-v1.2.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.2.0.zip) | 떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 |
+| 1.1.0 | [⬇ ClaudeUsageBar-v1.1.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.1.0.zip) | 퇴근 알림·할 일 마감/반복·빠른 실행 끌어다 놓기·단축키·알림 센터·팀 배포(팀설정.json, 설치하기), 1.0.0 업데이트 버그 수정 |
+| 1.0.0 | [⬇ ClaudeUsageBar-v1.0.0.zip](../../raw/main/downloads/ClaudeUsageBar-v1.0.0.zip) | 업데이트 확인(이제부터 위젯이 새 버전을 알려 줌)·설정 내보내기/가져오기·자리 비움 감지·알림 쌓기·공휴일 2035년까지, 네트워크 폴더 멈춤 등 버그 수정 |
 | v0.9.3 | [⬇ ClaudeUsageBar-v0.9.zip](../../raw/main/downloads/ClaudeUsageBar-v0.9.zip) | 설정 날아가던 문제 수정(옛 버전 자동 실행·백업 복구·안전 저장) · 붙은 버튼 막대를 위젯 폭에 맞춰 똑같이 나눔 · 안 떨어지던 문제·비대칭 수정 · 결합/분해 — 근무 타일·버튼 막대를 위젯에 끌어다 붙이고 끌어내서 떼기 |
 | v0.8.2 | [⬇ ClaudeUsageBar-v0.8.zip](../../raw/main/downloads/ClaudeUsageBar-v0.8.zip) | 퇴근까지 글자 크기·접었을 때 남은 시간만 크게 · 화면 가장자리로 끌면 커지던 문제 수정 · 글꼴·글자 크기, 시간 표기 방식(1H19M/1h 19m/1시간 19분/1:19)·시간만 반올림, 근무 타일을 사용량 위로, 펼칠 때 화면 밖으로 나가던 문제 수정, 버튼 막대(버튼·빠른 실행 따로 빼기) |
 | v0.7 | [⬇ ClaudeUsageBar-v0.7.zip](../../raw/main/downloads/ClaudeUsageBar-v0.7.zip) | 빠른 실행, 할 일, 타이머·스톱워치, 시간 표기 선택(시/시분/시분초), 작업표시줄 표시 선택, 0900 → 09:00 입력, 기능별 켜고 끄기 |

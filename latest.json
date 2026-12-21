@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
-  "zip": "downloads/ClaudeUsageBar-1.2.0.zip",
+  "zip": "downloads/ClaudeUsageBar-v1.2.0.zip",
   "sha256": "8B8F6F917F25FAE3B071BFDFDC892778A6B35B1397CEC1B2A4BA922EF8C9266C",
   "notes": "떠 있는 위젯(사용량·근무 타일·버튼 막대) 각각 켜고 끄기, 아무것끼리나 결합 (버튼 막대 → 근무 타일 등)"
 }
