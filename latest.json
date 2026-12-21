@@ -1,6 +1,6 @@
 {
-  "version": "1.2.1",
-  "zip": "downloads/ClaudeUsageBar-v1.2.1.zip",
-  "sha256": "58CB32CAF1EB01F4AE39D7993665047F2375D247F69D437318E31E7DB0179FAB",
-  "notes": "위젯끼리 붙을 때 가운데가 아니라 모서리끼리 맞춤"
+  "version": "1.2.2",
+  "zip": "downloads/ClaudeUsageBar-v1.2.2.zip",
+  "sha256": "B651CB0E015B11BFE5D091E2851B9A94EE048E1EABAACB95325CB0DF6333FAE2",
+  "notes": "버튼 막대를 낮은 위젯 옆에 붙이면 버튼이 찌그러지던 문제 수정"
 }
