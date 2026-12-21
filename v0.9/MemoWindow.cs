@@ -99,7 +99,7 @@ internal sealed class MemoWindow : Window
         try
         {
             Directory.CreateDirectory(AppPaths.Dir);
-            File.WriteAllText(FilePath, _box.Text);
+            SafeFile.Write(FilePath, _box.Text);
             _status.Text = $"자동 저장됨 {DateTime.Now:HH:mm}";
         }
         catch (Exception e) { _status.Text = "⚠ 저장 실패: " + e.Message; }

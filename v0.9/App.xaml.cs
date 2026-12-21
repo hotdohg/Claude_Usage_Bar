@@ -31,7 +31,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         _single = new Mutex(true, @"Local\ClaudeUsageBar.Single", out bool first);
-        if (!first) { Shutdown(); return; }   // 이미 실행 중
+        if (!first)
+        {
+            // 이미 실행 중 — 옛 버전이 떠 있을 수도 있으니 알려 줌 (예전엔 조용히 꺼져서 옛 버전이 도는 걸 몰랐음)
+            MessageBox.Show("Claude Usage Bar가 이미 실행 중이에요.\n\n다른 버전이 떠 있을 수 있어요. 작업표시줄 위젯(또는 트레이 아이콘)을 우클릭 → 종료한 뒤 이 exe를 다시 실행해 주세요.",
+                "Claude Usage Bar " + SafeFile.AppVersion, MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
         base.OnStartup(e);
         DispatcherUnhandledException += (_, ex) => { ex.Handled = true; };
 
@@ -108,6 +115,14 @@ public partial class App : Application
         SyncSoloTile();
         SyncButtonBar();
         svc.Start();
+
+        // 자동 실행이 옛 버전 exe를 가리키면 이 exe로 바꿈 + 설정을 되살렸으면 알림
+        var oldExe = ClaudeUsageBar.Startup.FixPath();
+        var notes = new List<string>();
+        if (oldExe is not null) notes.Add($"Windows 시작 시 실행이 다른 폴더의 exe를 가리키고 있어서 이 버전으로 바꿨어요.\n(예전: {oldExe})");
+        if (Settings.LoadNotice is not null) notes.Add(Settings.LoadNotice);
+        if (notes.Count > 0)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Toast.Show("설정 지킴", string.Join("\n", notes), "info"));
         work.Start();
     }
 

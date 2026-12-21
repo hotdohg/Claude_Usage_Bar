@@ -18,6 +18,7 @@ public static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClaudeUsageBar");
     public static string History => Path.Combine(Dir, "history.jsonl");
     public static string Settings => Path.Combine(Dir, "settings.json");
+    public static string SettingsBackup => Path.Combine(Dir, "settings.backup.json");
 }
 
 /// <summary>엔드포인트는 현재 값만 주므로, 차트용 기록은 직접 쌓음 (최근 8일 보관).</summary>
@@ -68,6 +69,8 @@ public static class Startup
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "ClaudeUsageBar";
 
+    private static string Me => $"\"{Environment.ProcessPath}\"";
+
     public static bool IsEnabled
     {
         get
@@ -77,10 +80,27 @@ public static class Startup
         }
     }
 
+    /// <summary>
+    /// 자동 실행이 다른 폴더의 exe(옛 버전)를 가리키면 지금 exe로 고침. 바꿨으면 그 옛 경로를 돌려줌.
+    /// (옛 버전이 부팅 때 떠서 새 설정을 지우던 문제)
+    /// </summary>
+    public static string? FixPath()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            if (k?.GetValue(Name) is not string cur) return null;
+            if (string.Equals(cur.Trim().Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return null;
+            k.SetValue(Name, Me);
+            return cur.Trim().Trim('"');
+        }
+        catch { return null; }
+    }
+
     public static void Set(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+        if (on) k.SetValue(Name, Me);
         else k.DeleteValue(Name, false);
     }
 }

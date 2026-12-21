@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ClaudeUsageBar;
 
@@ -75,6 +77,11 @@ public sealed class Settings
     public string? BarDevice { get; set; }
     public int? BarX { get; set; }
     public int? BarY { get; set; }
+    public string SavedBy { get; set; } = "";             // 마지막으로 저장한 버전 (v0.9.3)
+
+    /// <summary>이 버전이 모르는 항목(더 새 버전에서 생긴 것)도 지우지 않고 그대로 들고 있다가 다시 저장.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public int SettingsRev { get; set; }                   // 옮겨 담기 한 번만 하려고 (예전 파일엔 없어서 0)
     public bool TaskbarShowUsage { get; set; } = true;     // 작업표시줄 위젯에 사용량(미니 차트·막대) 표시
     public bool FeatWork { get; set; } = true;             // 퇴근 계산·근무 타일·근무 줄
@@ -173,17 +180,58 @@ public sealed class Settings
     public static Settings Current { get; private set; } = Load();
     public static event Action? Changed;
 
-    private static Settings Load()
+    /// <summary>켤 때 설정을 되살렸으면 알림으로 알려 줄 내용 (App이 시작 후 띄움).</summary>
+    public static string? LoadNotice { get; private set; }
+
+    private static JsonObject? ReadObj(string path, out bool broken)
     {
+        broken = false;
         try
         {
-            if (File.Exists(AppPaths.Settings))
+            if (!File.Exists(path)) return null;
+            var text = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text)) { broken = true; return null; }
+            return JsonNode.Parse(text) as JsonObject ?? throw new JsonException();
+        }
+        catch { broken = true; return null; }
+    }
+
+    /// <summary>
+    /// settings.json을 읽고, 같은 내용으로 저장해 둔 settings.backup.json과 맞춰 봄.
+    /// - settings.json이 깨졌거나 비었으면 → 백업에서 되살림 (깨진 파일은 .broken-날짜 로 남김)
+    /// - 옛 버전 exe가 실행되면서 새 항목을 빼고 저장했으면 → 빠진 항목만 백업에서 채움
+    /// </summary>
+    private static Settings Load()
+    {
+        var main = ReadObj(AppPaths.Settings, out bool mainBroken);
+        var bak = ReadObj(AppPaths.SettingsBackup, out _);
+        if (main is null && bak is not null)
+        {
+            if (mainBroken) { SafeFile.KeepBroken(AppPaths.Settings); LoadNotice = "설정 파일이 깨져 있어서 백업에서 되살렸어요."; }
+            main = bak;
+        }
+        else if (main is not null && bak is not null)
+        {
+            var missing = bak.Select(kv => kv.Key).Where(k => !main.ContainsKey(k)).ToList();
+            if (missing.Count > 0)
             {
-                var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(AppPaths.Settings));
-                if (s is not null) { s.Clamp(); return s; }
+                var by = main["SavedBy"]?.GetValue<string>();   // 옛 버전은 이 항목이 없음 → 채우기 전에 봄
+                foreach (var k in missing) main[k] = bak[k]?.DeepClone();
+                LoadNotice = $"이전 버전{(string.IsNullOrEmpty(by) ? "" : $"({by})")}이 실행되면서 지워진 설정 {missing.Count}개를 백업에서 되살렸어요.";
             }
         }
-        catch { }
+        else if (mainBroken) SafeFile.KeepBroken(AppPaths.Settings);
+
+        try
+        {
+            if (main is not null && main.Deserialize<Settings>() is { } s)
+            {
+                s.Clamp();
+                if (LoadNotice is not null) s.Save(notify: false);   // 되살린 걸 바로 저장
+                return s;
+            }
+        }
+        catch { SafeFile.KeepBroken(AppPaths.Settings); }
         var fresh = new Settings();
         fresh.Clamp();
         return fresh;
@@ -241,8 +289,10 @@ public sealed class Settings
         Clamp();
         try
         {
-            Directory.CreateDirectory(AppPaths.Dir);
-            File.WriteAllText(AppPaths.Settings, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            SavedBy = SafeFile.AppVersion;
+            var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+            SafeFile.Write(AppPaths.Settings, json);
+            SafeFile.Write(AppPaths.SettingsBackup, json);   // 옛 버전이 덮어써도 여기서 되살림
         }
         catch { }
         if (notify) Changed?.Invoke();

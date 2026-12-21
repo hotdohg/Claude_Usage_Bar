@@ -131,7 +131,7 @@ public sealed class WorkService
         try
         {
             Directory.CreateDirectory(AppPaths.Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(_days, new JsonSerializerOptions { WriteIndented = true }));
+            SafeFile.Write(FilePath, JsonSerializer.Serialize(_days, new JsonSerializerOptions { WriteIndented = true }));
             _lastSave = DateTime.Now;
         }
         catch { }

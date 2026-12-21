@@ -9,7 +9,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>ClaudeUsageBar</AssemblyName>
     <RootNamespace>ClaudeUsageBar</RootNamespace>
-    <Version>0.9.2</Version>
+    <Version>0.9.3</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
